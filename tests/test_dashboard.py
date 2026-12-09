@@ -1,8 +1,9 @@
 """Offline tests for the dashboard. Run: python -m unittest"""
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
@@ -16,7 +17,7 @@ DASHBOARD = str(Path(__file__).parent.parent / "app" / "dashboard.py")
 def job(**changes):
     base = dict(title="Python job", company="Firm", description="", stars=3, sports=0, sources="arbeitnow",
                 work_mode="on-site", location="Berlin", job_type="Werkstudent", only_mandatory=False,
-                paid="paid", working_time="part-time", status="new")
+                paid="paid", working_time="part-time", status="new", is_new=False)
     return {**base, **changes}
 
 
@@ -30,8 +31,8 @@ class Filters(unittest.TestCase):
     def test_each_filter(self):
         jobs = [job(), job(stars=5, sports=1, sources="watchlist + bundesagentur", location="Köln",
                            job_type="Praktikum", paid="unknown", working_time="part-time/full-time",
-                           status="applied", title="Data job")]
-        for filters in [dict(min_stars=4), dict(sports_only=True), dict(search="data"),
+                           status="applied", title="Data job", is_new=True)]
+        for filters in [dict(min_stars=4), dict(sports_only=True), dict(new_only=True), dict(search="data"),
                         dict(sources=["bundesagentur"]), dict(places=["Outside Berlin"]),
                         dict(job_types=["Praktikum"]), dict(pay=["not stated"]),
                         dict(working_times=["full-time"]), dict(statuses=["applied"])]:
@@ -89,12 +90,44 @@ class Page(unittest.TestCase):
         self.add(1)
         self.assertEqual(self.status(), "interested")
 
+    def test_new_marker_lasts_for_the_whole_visit(self):
+        db = database.connect()
+        self.addCleanup(db.close)
+        start = datetime(2027, 1, 1, 9, 0)
+        visit = lambda **after: database.track_visit(db, start + timedelta(**after))
+        self.assertEqual(visit(), "2027-01-01T09:00:00")
+        self.assertEqual(visit(minutes=20), "2027-01-01T09:00:00")   # reload: same visit
+        self.assertEqual(visit(days=1), "2027-01-01T09:20:00")       # next day: new visit
+        self.assertEqual(visit(days=1, minutes=5), "2027-01-01T09:20:00")
+
+    def test_collect_button(self):
+        self.add(1)
+        page = self.open()
+        self.assertFalse(any("✨ NEW" in text.value for text in page.markdown))
+        db = database.connect()
+        with db:
+            db.execute("UPDATE settings SET value = '2020-01-01T00:00:00' WHERE name = 'previous_visit'")
+        db.close()
+        result = Mock(returncode=0, stdout="arbeitnow: 1 new", stderr="")
+        with patch("subprocess.run", return_value=result) as run:
+            page.button(key="collect").click().run()
+        self.assertFalse(page.exception)
+        self.assertEqual(run.call_args.args[0][1:], ["collect.py", "--quiet"])
+        self.assertEqual(page.success[0].value, "Finished collecting.")
+        self.assertTrue(any("✨ NEW" in text.value for text in page.markdown))
+
+    def test_collect_button_reports_problems(self):
+        page = self.open()
+        with patch("subprocess.run", return_value=Mock(returncode=1, stdout="FAILED", stderr="")):
+            page.button(key="collect").click().run()
+        self.assertIn("went wrong", page.warning[0].value)
+
     def test_status_filter_and_show_more(self):
         for number in range(30):
             self.add(number)
         page = self.open()
         self.assertEqual(len(page.main.selectbox), 25)
-        page.button[0].click().run()
+        next(b for b in page.button if b.label.startswith("Show more")).click().run()
         self.assertEqual(len(page.main.selectbox), 30)
         page.multiselect(key="statuses").select("applied").run()
         self.assertEqual(page.subheader[0].value, "0 jobs")

@@ -2,6 +2,7 @@
 
     python collect.py          collect, then show the 10 best jobs
     python collect.py --list   only show every stored job, best first
+    python collect.py --quiet  collect without showing jobs (used by the dashboard)
     python collect.py --links  show sports companies to check yourself
 """
 import sys
@@ -72,6 +73,11 @@ def main():
     db = database.connect()
     only_list = "--list" in sys.argv
     failed = [] if only_list else run_collectors(db, profile)
+    if failed:
+        print(f"These sources failed: {', '.join(failed)}")
+    if "--quiet" in sys.argv:
+        sys.exit(1 if failed else 0)
+
     jobs, hidden = rank_jobs(database.all_jobs(db), profile)
     print_jobs(jobs if only_list else jobs[:10])
 
@@ -82,7 +88,7 @@ def main():
     if not only_list and len(jobs) > 10:
         print("Showing the 10 best. See all: python collect.py --list")
     if failed:
-        sys.exit(f"These sources failed: {', '.join(failed)}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ def sources(job):
     return (job["sources"] or "").split(" + ")
 
 
-def filter_jobs(jobs, min_stars=1, search="", sports_only=False, **chosen):
+def filter_jobs(jobs, min_stars=1, search="", sports_only=False, new_only=False, **chosen):
     """Keep the jobs that match every filter. An empty filter means "all"."""
     values = {
         "sources": sources,
@@ -45,6 +45,7 @@ def filter_jobs(jobs, min_stars=1, search="", sports_only=False, **chosen):
         text = f"{job['title']} {job['company']} {job['description']}".lower()
         if (job["stars"] >= min_stars
                 and (job["sports"] or not sports_only)
+                and (job["is_new"] or not new_only)
                 and all(word in text for word in words)
                 and all(not wanted or set(wanted) & set(values[name](job))
                         for name, wanted in chosen.items())):

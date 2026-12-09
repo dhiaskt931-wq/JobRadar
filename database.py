@@ -6,7 +6,7 @@ job_sources every place where that job was found (one job can have several)
 import re
 import sqlite3
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 DB_PATH = Path(__file__).parent / "data" / "jobs.db"
@@ -34,11 +34,13 @@ CREATE TABLE IF NOT EXISTS job_sources (
     url TEXT NOT NULL,
     PRIMARY KEY (source, source_id)
 );
+CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 # Job fields copied straight into the jobs table
 JOB_COLUMNS = ["title", "company", "url", "location", "work_mode", "job_type", "field",
                "occupation", "description", "working_time", "pay", "start_date",
                "duration", "posted_at", "sports"]
+VISIT_PAUSE = timedelta(minutes=30)  # a longer break starts a new dashboard visit
 STATUSES = ["new", "interested", "applied", "interview", "rejected"]
 GENERIC_WORDS = {"werkstudent", "working", "student", "praktikum", "praktikant",
                  "pflichtpraktikum", "intern", "internship", "it", "im", "bereich", "in", "und"}
@@ -124,6 +126,24 @@ def save_job(db, job):
     db.execute("INSERT INTO job_sources VALUES (?, ?, ?, ?)",
                (job.source, job.source_id, job_id, job.url))
     return result
+
+
+def track_visit(db, now=None):
+    """Remember that the dashboard is in use and return when the last visit ended.
+
+    Jobs first seen after that time are new to the user. Reloading the page does
+    not start a new visit, so the markers stay until there is a longer break.
+    """
+    now = now or datetime.now()
+    saved = dict(db.execute("SELECT name, value FROM settings").fetchall())
+    previous = saved.get("previous_visit", now.isoformat(timespec="seconds"))
+    last_active = saved.get("last_active")
+    if last_active and now - datetime.fromisoformat(last_active) > VISIT_PAUSE:
+        previous = last_active
+    with db:
+        db.executemany("INSERT OR REPLACE INTO settings VALUES (?, ?)",
+                       [("previous_visit", previous), ("last_active", now.isoformat(timespec="seconds"))])
+    return previous
 
 
 def set_status(db, job_id, status):

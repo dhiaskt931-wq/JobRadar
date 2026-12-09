@@ -37,7 +37,8 @@ sports-tech companies in `watchlist.yaml`. Their jobs get a ⚽ badge.
 ```
 
 Opens in the browser, only on this computer. Filter the ranked list, read the
-details and set a status per job. Stop it with `Ctrl + C` in the terminal.
+details and set a status per job. "Collect new jobs" fetches new ones, and ✨ marks
+everything found since your last visit. Stop it with `Ctrl + C` in the terminal.
 
 ## Ranking
 

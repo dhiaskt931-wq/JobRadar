@@ -1,4 +1,6 @@
 """JobRadar dashboard. Start it with:  streamlit run app/dashboard.py"""
+import os
+import subprocess
 import sys
 from collections import Counter
 from contextlib import closing
@@ -6,7 +8,8 @@ from pathlib import Path
 
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).parent.parent))  # so the project modules are found
+ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT))  # so the project modules are found
 
 import database
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
@@ -19,7 +22,41 @@ STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "intervi
 
 def load_jobs(profile):
     with closing(database.connect()) as db:
-        return rank_jobs(database.all_jobs(db), profile)
+        last_visit = database.track_visit(db)
+        jobs, hidden = rank_jobs(database.all_jobs(db), profile)
+    for job in jobs + hidden:
+        job["is_new"] = job["first_seen"] > last_visit
+    return jobs, hidden
+
+
+def collect_jobs():
+    """Run collect.py and remember its report for the next page draw."""
+    with st.spinner("Collecting new jobs. This takes 1-2 minutes, please keep this page open..."):
+        try:
+            result = subprocess.run([sys.executable, "collect.py", "--quiet"], cwd=ROOT, timeout=900,
+                                    capture_output=True, encoding="utf-8", errors="replace",
+                                    env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            report = (result.returncode == 0, (result.stdout + result.stderr).strip())
+        except subprocess.TimeoutExpired:
+            report = (False, "Collecting took too long and was stopped.")
+    st.session_state["report"] = report
+    st.rerun()
+
+
+def show_collect_button(jobs):
+    left, right = st.columns([1, 3], vertical_alignment="center")
+    if left.button("🔄 Collect new jobs", key="collect", type="primary", width="stretch"):
+        collect_jobs()
+    if jobs:
+        last = max(job["last_seen"] for job in jobs)
+        right.caption(f"Last collected: {last[:16].replace('T', ' ')} · "
+                      f"✨ {sum(job['is_new'] for job in jobs)} new since your last visit")
+    if "report" in st.session_state:
+        worked, text = st.session_state.pop("report")
+        (st.success if worked else st.warning)(
+            "Finished collecting." if worked else "Finished, but something went wrong. See the report.")
+        with st.expander("Report", expanded=not worked):
+            st.code(text, language=None)
 
 
 def save_status(job_id):
@@ -38,6 +75,7 @@ def show_filters(jobs, hidden):
         jobs = jobs + hidden
     search = side.text_input("Search", placeholder="e.g. Python", key="search")
     min_stars = side.select_slider("Minimum stars", options=[1, 2, 3, 4, 5], value=1, key="min_stars")
+    new_only = side.toggle("✨ New since last visit only", key="new_only")
     sports_only = side.toggle("⚽ Football / sports-tech only", key="sports_only")
     chosen = {
         "statuses": side.multiselect("Status", database.STATUSES, key="statuses"),
@@ -48,13 +86,13 @@ def show_filters(jobs, hidden):
         "sources": side.multiselect("Source", sorted({s for job in jobs for s in sources(job)}), key="sources"),
     }
     side.caption("An empty filter shows everything.")
-    return filter_jobs(jobs, min_stars, search, sports_only, **chosen)
+    return filter_jobs(jobs, min_stars, search, sports_only, new_only, **chosen)
 
 
 def show_job(job):
     with st.container(border=True):
         left, right = st.columns([4, 1], vertical_alignment="top")
-        badge = "⚽ " if job["sports"] else ""
+        badge = ("✨ NEW " if job["is_new"] else "") + ("⚽ " if job["sports"] else "")
         left.markdown(f":orange[{'★' * job['stars']}]:gray[{'☆' * (5 - job['stars'])}] "
                       f"**{badge}{escape(job['title'])}**")
         facts = [job["company"], "NOT IN BERLIN" if place(job) == "Outside Berlin" else "",
@@ -100,8 +138,9 @@ def main():
 
     jobs, hidden = load_jobs(profile)
     hidden = [job for job in hidden if job["hidden"] == "full-time"]
+    show_collect_button(jobs)
     if not jobs and not hidden:
-        st.info("No jobs yet. Run `.venv\\Scripts\\python.exe collect.py` first.")
+        st.info("No jobs yet. Click the button above to collect some.")
         return
 
     # Hidden jobs only count once you have given them a status
