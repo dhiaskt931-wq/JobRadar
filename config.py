@@ -41,6 +41,9 @@ def load_profile(path=PROFILE_PATH):
     if not isinstance(profile["availability"]["earliest_start"], date):
         raise ValueError("earliest_start must be a date like 2027-01-01")
 
+    if not isinstance(profile["availability"]["full_time_internships"], bool):
+        raise ValueError("full_time_internships must be true or false")
+
     if set(profile["stars"]) != {1, 2, 3, 4, 5}:
         raise ValueError("stars must describe exactly the levels 1 to 5")
 

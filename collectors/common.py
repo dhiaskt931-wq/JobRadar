@@ -53,6 +53,28 @@ def detect_job_type(title):
     return None
 
 
+HOURS = r"(?:-?\s*(?:stunden|std\.?|hours?|h))\s*(?:/|pro|per|a|die|work|in der)?\s*-?(?:woche|week)"
+FULL_TIME = re.compile(
+    r"(?:arbeitszeit|time type|format|employment type)\W*(?:vollzeit|full[- ]?time)"
+    r"|full[- ]?time (?:internship|intern\b)|vollzeitpraktikum|praktikum (?:in|\() ?vollzeit(?! übernommen)"
+    r"|vollzeit (?:und|oder|/|or) teilzeit"
+    r"|\b(?:3[5-9]|40)\s*" + HOURS, re.IGNORECASE)
+PART_TIME = re.compile(
+    r"\bteilzeit|\bpart[- ]?time|\b(?:[5-9]|1\d|2\d|30)\s*" + HOURS, re.IGNORECASE)
+
+
+def detect_working_time(job):
+    """Return part-time, full-time, part-time/full-time or "" (not stated).
+
+    The sources' own labels are often wrong, so the job text counts more.
+    """
+    if job.job_type == "Werkstudent":
+        return "part-time"  # students may normally work only 20 h/week in the semester
+    text = f"{job.title}\n{job.description}"
+    found = ["part-time"] * bool(PART_TIME.search(text)) + ["full-time"] * bool(FULL_TIME.search(text))
+    return "/".join(found) or job.working_time
+
+
 def detect_field(text, field_keywords):
     """Return the first field with a matching keyword, or None."""
     for field, keywords in field_keywords.items():

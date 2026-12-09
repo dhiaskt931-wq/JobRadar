@@ -61,7 +61,7 @@ availability:
   werkstudent_hours_per_week:
     min: 15
     max: 20
-  full_time_internships: true   # flexible; always show start date and duration
+  full_time_internships: false  # false = hide them (true = show again, e.g. for semester breaks)
 
 job_types:
   - Werkstudent

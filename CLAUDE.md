@@ -14,8 +14,11 @@ and solid so v2 can build on it.
   Pflichtpraktikum, paid or unpaid).
 - **Label** each job: Werkstudent / Praktikum / Pflichtpraktikum / other.
 - **Extract when available:** paid/unpaid or salary, part-time or full-time,
-  hours per week, start date, duration. Full-time internships are fine but must
-  be clearly labeled, because they only fit semester breaks.
+  hours per week, start date, duration.
+- **Part-time only:** hide full-time internships (`full_time_internships: false`
+  in `profile.yaml`). Source labels are unreliable: Werkstudent always counts as
+  part-time, and for internships the job text beats the label. Keep jobs that
+  offer both, and show "hours not stated" when unknown.
 - **Football / sports-tech companies:** 5 stars if the job also fits the degree,
   ranked above the rest. If it fits badly, 4 stars at most. Always show a ⚽
   badge. Only football/sports-tech jobs can get 5 stars.

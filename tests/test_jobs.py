@@ -6,7 +6,7 @@ import requests
 
 import database
 from collectors import arbeitnow, bundesagentur
-from collectors.common import Job, detect_field, detect_job_type, html_to_text
+from collectors.common import Job, detect_field, detect_job_type, detect_working_time, html_to_text
 from config import load_profile
 
 PROFILE = load_profile()
@@ -54,6 +54,22 @@ class Filters(unittest.TestCase):
         tax = offer(stellenangebotsTitel="Praktikant Tax", hauptberuf="IT-Berater/in")
         self.assertIsNone(bundesagentur._to_job(tax, KEYWORDS))
 
+    def test_working_time(self):
+        for job_type, label, text, expected in [
+            ("Werkstudent", "full-time", "", "part-time"),
+            ("Praktikum", "", "a 6-month full-time internship", "full-time"),
+            ("Praktikum", "", "with a 40-hour work week", "full-time"),
+            ("Praktikum", "", "Arbeitszeit: Vollzeit", "full-time"),
+            ("Praktikum", "", "Vollzeit und Teilzeit möglich", "part-time/full-time"),
+            ("Praktikum", "full-time", "15-20 Stunden pro Woche", "part-time"),
+            ("Praktikum", "", "nach dem Praktikum in Vollzeit übernommen", ""),
+            ("Praktikum", "", "eines Vollzeitstudiums", ""),
+            ("Praktikum", "full-time", "no hours here", "full-time"),
+        ]:
+            job = Job("a", "1", "Title", "Firm", "url", job_type=job_type,
+                      working_time=label, description=text)
+            self.assertEqual(detect_working_time(job), expected, text or job_type)
+
     def test_pay(self):
         job = bundesagentur._to_job(offer(verguetungsangabe="STUNDENLOHN", gehaltsspanneVon=15,
                                           gehaltsspanneBis=17.5), KEYWORDS)
@@ -99,6 +115,13 @@ class Deduplication(unittest.TestCase):
         self.assertEqual(len(jobs), 1)
         self.assertEqual(jobs[0]["description"], "much longer text")
         self.assertEqual(set(jobs[0]["sources"].split(" + ")), {"a", "b"})
+
+    def test_full_time_jobs_can_be_hidden(self):
+        for number, time in enumerate(["part-time", "full-time", "part-time/full-time", ""]):
+            database.save_job(self.db, Job("a", str(number), f"Praktikum Python Nr {number}", "Firm",
+                                           "url", working_time=time))
+        shown = [job["working_time"] for job in database.all_jobs(self.db, full_time=False)]
+        self.assertCountEqual(shown, ["part-time", "part-time/full-time", ""])
 
     def test_generic_titles_need_the_same_text(self):
         self.save("a", "1", "Werkstudent (m/w/d)", "Python")
