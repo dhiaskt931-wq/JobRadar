@@ -12,7 +12,7 @@ PROFILE_PATH = Path(__file__).parent / "profile.yaml"
 SECTIONS = [
     "student", "skills", "fields", "low_priority_roles", "languages",
     "availability", "job_types", "pflichtpraktikum", "pay", "location",
-    "football", "stars", "exclusions",
+    "football", "stars", "exclusions", "field_keywords",
 ]
 SKILL_LEVELS = ["strong", "good", "basic"]
 
@@ -43,6 +43,9 @@ def load_profile(path=PROFILE_PATH):
 
     if set(profile["stars"]) != {1, 2, 3, 4, 5}:
         raise ValueError("stars must describe exactly the levels 1 to 5")
+
+    if set(profile["field_keywords"]) != set(profile["fields"]):
+        raise ValueError("field_keywords must have one entry for each item in fields")
 
     return profile
 

@@ -104,3 +104,14 @@ stars:
 exclusions:
   companies: []
   industries: []
+
+# Words that put a job title into one of my fields. No match = the job is dropped.
+# UPPERCASE words (IT, KI) must match exactly; others match the start of a word,
+# so "software" also finds "Softwareentwicklung".
+field_keywords:
+  data/AI: [data, datenanaly, datenbank, datenmanage, AI, KI, ML, BI, GenAI, LLM, machine learning, artificial intelligence, künstliche intelligenz, analytics, business intelligence, computer vision, power bi]
+  software development: [software, python, java, kotlin, "c++", "c#", .net, programmier, anwendungsentwickl, app-entwickl, developer, entwickler, backend, back-end, fullstack, full-stack, full stack, informatik, test automation, testautomatisierung, QA]
+  web: [web, frontend, front-end, react, javascript, typescript, wordpress, shopify]
+  embedded: [embedded, firmware, mikrocontroller, microcontroller, FPGA, IoT, robotic, robotik, hardware, elektronik, electronic, eingebettete]
+  DevOps: [devops, cloud, kubernetes, docker, aws, azure, linux, site reliability, platform engineer, SRE]
+  IT: [IT, ICT, cyber, security engineer, informationssicherheit, ISMS, systemadmin, netzwerkadmin, helpdesk, SAP, digitalisierung]

@@ -18,12 +18,31 @@ Edit `profile.yaml` (skills, preferences, star rules), then check it:
 .venv\Scripts\python.exe config.py
 ```
 
+## Collect jobs
+
+```powershell
+.venv\Scripts\python.exe collect.py          # fetch new jobs (takes 1-2 minutes)
+.venv\Scripts\python.exe collect.py --list   # show every stored job
+```
+
+Job listings come from the Bundesagentur für Arbeit and
+[Arbeitnow](https://www.arbeitnow.com).
+
+## Test
+
+```powershell
+.venv\Scripts\python.exe -m unittest
+```
+
 ## Structure
 
 | Path | Purpose |
 |---|---|
 | `profile.yaml` | My skills, preferences and star rules |
 | `config.py` | Loads and checks `profile.yaml` |
+| `collect.py` | Runs all collectors |
+| `database.py` | SQLite storage and deduplication |
+| `tests/` | Offline tests |
 | `collectors/` | Fetch jobs from each source |
 | `ranking/` | Star score and reason for each job |
 | `app/` | Streamlit dashboard |
@@ -32,7 +51,7 @@ Edit `profile.yaml` (skills, preferences, star rules), then check it:
 ## Status
 
 - [x] 1. Project setup and `profile.yaml`
-- [ ] 2. Collectors: Bundesagentur + Arbeitnow
+- [x] 2. Collectors: Bundesagentur + Arbeitnow
 - [ ] 3. Football / sports-tech watchlist
 - [ ] 4. Rule-based ranking
 - [ ] 5. Dashboard

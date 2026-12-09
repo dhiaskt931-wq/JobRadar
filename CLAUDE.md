@@ -46,6 +46,8 @@ and solid so v2 can build on it.
 ## Tech
 - Python, SQLite, Streamlit
 - Config in `profile.yaml`, loaded and checked by `config.py`; secrets in `.env` (never committed)
+- `collect.py` runs the collectors; `database.py` stores and deduplicates jobs
+- Tests: `.venv\Scripts\python.exe -m unittest` (offline, no network)
 - Folders: `collectors/`, `ranking/`, `app/`, `data/` (git-ignored)
 - Windows: use `.venv\Scripts\python.exe` (create the venv with `py`)
 
