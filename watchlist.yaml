@@ -1,0 +1,51 @@
+# Football and sports-tech companies whose own career pages JobRadar checks.
+# Every feed below was tested in December 2026.
+#
+# name:       shown in JobRadar, and used to recognise the company in other sources
+# feed, id:   which job system the company uses, and its name there
+# feed_only:  the name is too common to recognise the company in other sources
+
+companies:
+  # Berlin or with Berlin jobs
+  - {name: OneFootball, feed: jazzhr, id: onefootball}
+  - {name: Hertha BSC, feed: personio, id: herthabsc.jobs.personio.com}
+  - {name: Prematch, feed: personio, id: prematch-sports-gmbh.jobs.personio.de}
+  - {name: Urban Sports Club, feed: greenhouse, id: usc}
+  - {name: EGYM, feed: ashby, id: egym}
+  # Germany
+  - {name: Sportec Solutions, feed: personio, id: sportec-solutions.jobs.personio.de}
+  - {name: KINEXON, feed: greenhouse, id: kinexon}
+  - {name: Transfermarkt, feed: personio, id: transfermarkt.jobs.personio.de}
+  - {name: Borussia Dortmund, feed: softgarden, id: bvb}
+  - {name: Werder Bremen, feed: softgarden, id: werder}
+  - {name: 1. FC Köln, feed: personio, id: effzeh.jobs.personio.de}
+  - {name: DFB, feed: personio, id: dfb.jobs.personio.de}
+  # Europe / worldwide
+  - {name: Sportradar, feed: smartrecruiters, id: sportradar}
+  - {name: Genius Sports, feed: greenhouse, id: geniussports}
+  - {name: Hudl, feed: greenhouse, id: hudl}
+  - {name: Catapult, feed: greenhouse, id: catapultsports, feed_only: true}
+  - {name: Veo, feed: lever, id: veo, feed_only: true}
+  - {name: Sorare, feed: ashby, id: sorare}
+  - {name: Teamworks, feed: ashby, id: teamworks, feed_only: true}
+  - {name: Infront, feed: greenhouse, id: infront, feed_only: true}
+  - {name: Sofascore, feed: bamboohr, id: sofascore}
+  - {name: DAZN, feed: pinpoint, id: careers.dazn.com}
+
+# No simple feed: check these yourself (python collect.py --links).
+# Their jobs are still recognised when they appear in another source.
+links:
+  - {name: Union Berlin, url: "https://www.fc-union-berlin.de/de/jobs/vollzeit-Q8DA"}
+  - {name: DFL, url: "https://bundesliga.careers.hibob.com/"}
+  - {name: Bayer 04, url: "https://www.bayer04.de/de-de/page/stellenangebote"}
+  - {name: Eintracht Frankfurt, url: "https://klub.eintracht.de/jobs/"}
+  - {name: RB Leipzig, url: "https://rbleipzig.com/de/club/teamwork/karriere"}
+  - {name: VfB Stuttgart, url: "https://www.vfb.de/de/1893/aktuell/jobs/jobs/"}
+  - {name: Borussia Mönchengladbach, url: "https://job.borussia.de/de"}
+  - {name: HSV Fußball, url: "https://www.hsv.de/karriere"}
+  - {name: FC St. Pauli, url: "https://jobs.fcstpauli.com/de"}
+  - {name: FC Bayern, url: "https://fcbayern.com/de/karriere"}  # did not load when tested
+  - {name: Staige, url: "https://staige.tv/karriere"}
+  - {name: SkillCorner, url: "https://skillcorner.com/careers"}
+  - {name: CUJU, url: "https://join.com/companies/cuju"}
+  - {name: SPORT1, url: "https://www.sport1.de/unternehmen/karriere/praktikanten-werkstudenten"}

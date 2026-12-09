@@ -9,6 +9,7 @@ from pathlib import Path
 import yaml
 
 PROFILE_PATH = Path(__file__).parent / "profile.yaml"
+WATCHLIST_PATH = Path(__file__).parent / "watchlist.yaml"
 SECTIONS = [
     "student", "skills", "fields", "low_priority_roles", "languages",
     "availability", "job_types", "pflichtpraktikum", "pay", "location",
@@ -47,10 +48,28 @@ def load_profile(path=PROFILE_PATH):
     if set(profile["stars"]) != {1, 2, 3, 4, 5}:
         raise ValueError("stars must describe exactly the levels 1 to 5")
 
-    if set(profile["field_keywords"]) != set(profile["fields"]):
-        raise ValueError("field_keywords must have one entry for each item in fields")
+    different = set(profile["field_keywords"]) ^ set(profile["fields"])
+    if different:
+        raise ValueError(f"{', '.join(sorted(different))}: must be in both 'fields' and "
+                         "'field_keywords'. To add a search word, put it inside the [...] "
+                         "of a field under 'field_keywords' only.")
 
     return profile
+
+
+def load_watchlist(path=WATCHLIST_PATH):
+    """Return the football / sports-tech companies and links."""
+    try:
+        watchlist = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+        for company in watchlist["companies"]:
+            company["name"], company["feed"], company["id"]
+        for link in watchlist["links"]:
+            link["name"], link["url"]
+    except yaml.YAMLError as error:
+        raise ValueError(f"watchlist.yaml is not valid YAML: {error}") from error
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"watchlist.yaml: an entry is incomplete ({error})") from error
+    return watchlist
 
 
 def print_summary(profile):

@@ -26,6 +26,7 @@ class Job:
     start_date: str = ""
     duration: str = ""
     posted_at: str = ""
+    sports: bool = False            # football / sports-tech company (gets the ⚽ badge)
 
 
 def make_session():
@@ -86,6 +87,21 @@ def detect_field(text, field_keywords):
                 found = re.search(pattern, text, re.IGNORECASE)
             if found:
                 return field
+    return None
+
+
+def detect_sports_field(title, profile):
+    """Like detect_field, but sports jobs that only partly fit count as "loose fit"."""
+    loose = {"loose fit": profile["football"]["loose_fit_keywords"]}
+    return detect_field(title, profile["field_keywords"]) or detect_field(title, loose)
+
+
+def find_sports_company(company, watchlist):
+    """'Hertha BSC GmbH & Co. KGaA' -> 'Hertha BSC'. None if it is not on the watchlist."""
+    for entry in watchlist["companies"] + watchlist["links"]:
+        name = re.escape(entry["name"])
+        if not entry.get("feed_only") and re.search(rf"(?<!\w){name}(?!\w)", company, re.IGNORECASE):
+            return entry["name"]
     return None
 
 

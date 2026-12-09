@@ -2,6 +2,7 @@
 
     python collect.py          collect, then show the newest jobs
     python collect.py --list   only show every stored job
+    python collect.py --links  show sports companies to check yourself
 """
 import sys
 from collections import Counter
@@ -9,11 +10,11 @@ from collections import Counter
 import requests
 
 import database
-from collectors import arbeitnow, bundesagentur
+from collectors import arbeitnow, bundesagentur, watchlist
 from collectors.common import detect_working_time
-from config import load_profile
+from config import load_profile, load_watchlist
 
-COLLECTORS = [bundesagentur, arbeitnow]
+COLLECTORS = [watchlist, bundesagentur, arbeitnow]
 
 
 def run_collectors(db, profile):
@@ -38,9 +39,10 @@ def run_collectors(db, profile):
 
 def print_jobs(jobs, limit=None):
     for job in jobs[:limit]:
-        details = [job["location"], job["work_mode"],
+        outside = job["location"] != "Berlin" and job["work_mode"] != "remote"
+        details = [job["location"], "NOT IN BERLIN" if outside else "", job["work_mode"],
                    job["working_time"] or "hours not stated", job["pay"]]
-        print(f"\n[{job['job_type']}] {job['title']}")
+        print(f"\n{'⚽ ' if job['sports'] else ''}[{job['job_type']}] {job['title']}")
         print(f"  {job['company']} | {' | '.join(d for d in details if d and d != 'unknown')}")
         print(f"  {job['field']} | posted {job['posted_at']} | {job['sources']}")
         print(f"  {job['url']}")
@@ -50,8 +52,14 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     try:
         profile = load_profile()
+        profile["watchlist"] = load_watchlist()
     except ValueError as error:
-        sys.exit(f"Problem in profile.yaml: {error}")
+        sys.exit(f"Problem in your settings: {error}")
+
+    if "--links" in sys.argv:
+        for link in profile["watchlist"]["links"]:
+            print(f"{link['name']}: {link['url']}")
+        return
 
     db = database.connect()
     only_list = "--list" in sys.argv

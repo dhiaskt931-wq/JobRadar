@@ -22,11 +22,13 @@ and solid so v2 can build on it.
 - **Football / sports-tech companies:** 5 stars if the job also fits the degree,
   ranked above the rest. If it fits badly, 4 stars at most. Always show a ⚽
   badge. Only football/sports-tech jobs can get 5 stars.
+- **Loose fit:** sports-company jobs matching only `football.loose_fit_keywords`
+  get the field "loose fit" (4 stars at most). Fitness tech counts as sports-tech.
 - **Location:** 1) Berlin on-site/hybrid, 2) remote at a German company,
   3) remote at a European company. EXCLUDE on-site/hybrid outside Berlin.
   Watch for fake "remote" (e.g. "2 days per week in the office").
   Exception: football/sports-tech jobs may be on-site/hybrid anywhere in Germany
-  or Europe.
+  or Europe, clearly labeled "NOT IN BERLIN".
 - **Pflichtpraktikum:** postings that only accept mandatory internships are shown,
   labeled "Pflichtpraktikum only", and ranked normally.
 - **Pay:** paid and unpaid rank the same; show the pay when mentioned.
@@ -42,7 +44,8 @@ and solid so v2 can build on it.
   sports-tech) whose career pages are checked directly, using Personio /
   Greenhouse / Lever / Ashby feeds where they exist. Research and propose the
   list, verify each careers URL works, and get the user's confirmation BEFORE
-  using it.
+  using it. The list in `watchlist.yaml` was confirmed on 2026-12-10; ask before
+  adding companies.
 - LinkedIn: NEVER scrape it (violates their terms). v1: only the manual
   "Add job" feature. v2: import LinkedIn job alert emails via Gmail.
 

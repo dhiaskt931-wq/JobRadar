@@ -9,7 +9,8 @@ import time
 
 import requests
 
-from collectors.common import Job, detect_field, detect_job_type, make_session
+from collectors.common import (Job, detect_field, detect_job_type, detect_sports_field,
+                               find_sports_company, make_session)
 
 SOURCE = "bundesagentur"
 BASE_URL = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc"
@@ -24,7 +25,7 @@ SEARCHES = [
     {"angebotsart": 34, **BERLIN},  # 34 = internships, trainees, student jobs
     *[{"was": word, **BERLIN} for word in
       ["Werkstudent", "Working Student", "Praktikum", "Internship", "Intern"]],
-    # All of Germany: only fully remote jobs are kept from these
+    # All of Germany: only fully remote jobs and sports companies are kept from these
     *[{"was": word} for word in
       ["Werkstudent", "Working Student", "Pflichtpraktikum", "Praktikum remote", "Internship"]],
 ]
@@ -37,7 +38,7 @@ def collect(profile, known_ids):
     jobs = {}
     for search in SEARCHES:
         for offer in _search(session, search):
-            job = _to_job(offer, profile["field_keywords"])
+            job = _to_job(offer, profile)
             if job:
                 jobs[job.source_id] = job
 
@@ -70,21 +71,23 @@ def _load_description(session, source_id):
         return ""  # the next run tries again
 
 
-def _to_job(offer, field_keywords):
+def _to_job(offer, profile):
     """Turn one API result into a Job, or None if it does not fit."""
     title = offer.get("stellenangebotsTitel", "")
     occupation = offer.get("hauptberuf", "")
     job_type = detect_job_type(title)
-    field = detect_field(title, field_keywords)
+    sports_company = find_sports_company(offer.get("firma", ""), profile["watchlist"])
+    field = (detect_sports_field(title, profile) if sports_company
+             else detect_field(title, profile["field_keywords"]))
     if not field and occupation not in VAGUE_OCCUPATIONS:
-        field = detect_field(occupation, field_keywords)
+        field = detect_field(occupation, profile["field_keywords"])
     if not job_type or not field:
         return None
 
     cities = [place.get("adresse", {}).get("ort", "") for place in offer.get("stellenlokationen", [])]
     in_berlin = any(city.startswith("Berlin") for city in cities)
     work_mode = _work_mode(offer, title)
-    if not in_berlin and work_mode != "remote":
+    if not in_berlin and work_mode != "remote" and not sports_company:
         return None
 
     source_id = offer["referenznummer"]
@@ -93,7 +96,7 @@ def _to_job(offer, field_keywords):
         source=SOURCE,
         source_id=source_id,
         title=title.strip(),
-        company=offer.get("firma", ""),
+        company=sports_company or offer.get("firma", ""),
         url=f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{source_id}",
         location="Berlin" if in_berlin else (cities[0] if cities else ""),
         work_mode=work_mode,
@@ -105,6 +108,7 @@ def _to_job(offer, field_keywords):
         start_date=offer.get("eintrittszeitraum", {}).get("von", ""),
         duration=f"{months} months" if months else "",
         posted_at=offer.get("datumErsteVeroeffentlichung", ""),
+        sports=bool(sports_company),
     )
 
 

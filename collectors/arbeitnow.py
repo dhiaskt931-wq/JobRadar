@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 
 import requests
 
-from collectors.common import Job, detect_field, detect_job_type, html_to_text, make_session
+from collectors.common import (Job, detect_field, detect_job_type, detect_sports_field,
+                               find_sports_company, html_to_text, make_session)
 
 SOURCE = "arbeitnow"
 API_URL = "https://www.arbeitnow.com/api/job-board-api"
@@ -30,25 +31,27 @@ def collect(profile, known_ids):
         if not offers:
             break
         for offer in offers:
-            job = _to_job(offer, profile["field_keywords"])
+            job = _to_job(offer, profile)
             if job:
                 jobs[job.source_id] = job
         time.sleep(2)  # the API is free and limits requests, so be polite
     return list(jobs.values())
 
 
-def _to_job(offer, field_keywords):
+def _to_job(offer, profile):
     """Turn one API result into a Job, or None if it does not fit."""
     title = offer["title"]
     # Their tags are often wrong, so only the title decides
     job_type = detect_job_type(title)
-    field = detect_field(title, field_keywords)
+    sports_company = find_sports_company(offer["company_name"], profile["watchlist"])
+    field = (detect_sports_field(title, profile) if sports_company
+             else detect_field(title, profile["field_keywords"]))
     if not job_type or not field:
         return None
 
     location = offer.get("location") or ""
     in_berlin = bool(re.search(r"berlin|berlijn", location, re.IGNORECASE))
-    if not in_berlin and not offer.get("remote"):
+    if not in_berlin and not offer.get("remote") and not sports_company:
         return None
 
     types = " ".join(offer.get("job_types") or []).lower()
@@ -62,7 +65,7 @@ def _to_job(offer, field_keywords):
         source=SOURCE,
         source_id=offer["slug"],
         title=title.strip(),
-        company=offer["company_name"],
+        company=sports_company or offer["company_name"],
         url=offer["url"],
         location="Berlin" if in_berlin else location,
         work_mode="remote" if offer.get("remote") else "unknown",
@@ -72,4 +75,5 @@ def _to_job(offer, field_keywords):
         description=html_to_text(offer.get("description")),
         working_time="/".join(working_time),
         posted_at=datetime.fromtimestamp(offer["created_at"], timezone.utc).date().isoformat(),
+        sports=bool(sports_company),
     )

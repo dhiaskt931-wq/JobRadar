@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     posted_at TEXT,
     first_seen TEXT NOT NULL,
     last_seen TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'new'
+    status TEXT NOT NULL DEFAULT 'new',
+    sports INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_fingerprint ON jobs (fingerprint);
 CREATE TABLE IF NOT EXISTS job_sources (
@@ -37,7 +38,7 @@ CREATE TABLE IF NOT EXISTS job_sources (
 # Job fields copied straight into the jobs table
 JOB_COLUMNS = ["title", "company", "url", "location", "work_mode", "job_type", "field",
                "occupation", "description", "working_time", "pay", "start_date",
-               "duration", "posted_at"]
+               "duration", "posted_at", "sports"]
 GENERIC_WORDS = {"werkstudent", "working", "student", "praktikum", "praktikant",
                  "pflichtpraktikum", "intern", "internship", "it", "im", "bereich", "in", "und"}
 
@@ -48,6 +49,8 @@ def connect(path=DB_PATH):
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    if "sports" not in [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]:
+        db.execute("ALTER TABLE jobs ADD COLUMN sports INTEGER NOT NULL DEFAULT 0")  # older database
     return db
 
 
