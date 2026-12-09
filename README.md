@@ -30,6 +30,15 @@ Job listings come from the Bundesagentur für Arbeit,
 [Arbeitnow](https://www.arbeitnow.com) and the career pages of the football and
 sports-tech companies in `watchlist.yaml`. Their jobs get a ⚽ badge.
 
+## Dashboard
+
+```powershell
+.venv\Scripts\python.exe -m streamlit run app/dashboard.py
+```
+
+Opens in the browser, only on this computer. Filter the ranked list, read the
+details and set a status per job. Stop it with `Ctrl + C` in the terminal.
+
 ## Ranking
 
 | Stars | Meaning |
@@ -70,6 +79,6 @@ Every job also shows a short reason. Skills, German limits and other rules are i
 - [x] 2. Collectors: Bundesagentur + Arbeitnow
 - [x] 3. Football / sports-tech watchlist
 - [x] 4. Rule-based ranking
-- [ ] 5. Dashboard
+- [x] 5. Dashboard
 - [ ] 6. Add job manually
 - [ ] 7. Prepare CV button

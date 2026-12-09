@@ -56,6 +56,8 @@ and solid so v2 can build on it.
 - `collect.py` runs the collectors; `database.py` stores and deduplicates jobs
 - `ranking/facts.py` reads facts from the ad text; `ranking/ranker.py` gives stars and
   a reason. Ranks are calculated when jobs are shown, never stored.
+- `app/dashboard.py` is the page, `app/filters.py` its logic. Job texts come from
+  strangers: always show them through `escape()` or `readable()`.
 - Tests: `.venv\Scripts\python.exe -m unittest` (offline, no network)
 - Folders: `collectors/`, `ranking/`, `app/`, `data/` (git-ignored)
 - Windows: use `.venv\Scripts\python.exe` (create the venv with `py`)

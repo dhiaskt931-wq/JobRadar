@@ -1,0 +1,128 @@
+"""JobRadar dashboard. Start it with:  streamlit run app/dashboard.py"""
+import sys
+from collections import Counter
+from contextlib import closing
+from pathlib import Path
+
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).parent.parent))  # so the project modules are found
+
+import database
+from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
+from config import load_profile, load_watchlist
+from ranking.ranker import format_hours, rank_jobs
+
+PAGE_SIZE = 25
+STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "interview": "💬", "rejected": "❌"}
+
+
+def load_jobs(profile):
+    with closing(database.connect()) as db:
+        return rank_jobs(database.all_jobs(db), profile)
+
+
+def save_status(job_id):
+    """Runs when a status is changed, before the page is drawn again."""
+    status = st.session_state[f"status_{job_id}"]
+    with closing(database.connect()) as db:
+        database.set_status(db, job_id, status)
+    st.toast(f"Saved: {status}", icon=STATUS_ICONS[status])
+
+
+def show_filters(jobs, hidden):
+    """Draw the sidebar and return the jobs that match it."""
+    side = st.sidebar
+    side.header("Filters")
+    if hidden and side.toggle(f"Include {len(hidden)} full-time internships", key="full_time"):
+        jobs = jobs + hidden
+    search = side.text_input("Search", placeholder="e.g. Python", key="search")
+    min_stars = side.select_slider("Minimum stars", options=[1, 2, 3, 4, 5], value=1, key="min_stars")
+    sports_only = side.toggle("⚽ Football / sports-tech only", key="sports_only")
+    chosen = {
+        "statuses": side.multiselect("Status", database.STATUSES, key="statuses"),
+        "places": side.multiselect("Location", PLACES, key="places"),
+        "job_types": side.multiselect("Job type", sorted({job_label(job) for job in jobs}), key="job_types"),
+        "pay": side.multiselect("Pay", PAY, key="pay"),
+        "working_times": side.multiselect("Part-time / full-time", WORKING_TIMES, key="working_times"),
+        "sources": side.multiselect("Source", sorted({s for job in jobs for s in sources(job)}), key="sources"),
+    }
+    side.caption("An empty filter shows everything.")
+    return filter_jobs(jobs, min_stars, search, sports_only, **chosen)
+
+
+def show_job(job):
+    with st.container(border=True):
+        left, right = st.columns([4, 1], vertical_alignment="top")
+        badge = "⚽ " if job["sports"] else ""
+        left.markdown(f":orange[{'★' * job['stars']}]:gray[{'☆' * (5 - job['stars'])}] "
+                      f"**{badge}{escape(job['title'])}**")
+        facts = [job["company"], "NOT IN BERLIN" if place(job) == "Outside Berlin" else "",
+                 job["location"], job["work_mode"] if job["work_mode"] != "unknown" else "",
+                 job_label(job), job["working_time"] or "hours not stated", job["pay"] or job["paid"]]
+        left.markdown(escape(" · ".join(f for f in facts if f and f != "unknown")))
+        left.caption(f"Why: {escape(job['reason'])}")
+
+        key = f"status_{job['id']}"
+        if key not in st.session_state:
+            st.session_state[key] = job["status"]
+        right.selectbox("Status", database.STATUSES, key=key, on_change=save_status, args=(job["id"],),
+                        format_func=lambda status: f"{STATUS_ICONS[status]} {status}",
+                        label_visibility="collapsed")
+        if job["url"].startswith(("https://", "http://")):
+            right.link_button("Open job ↗", job["url"], width="stretch")
+
+        with left.expander("Details"):
+            show_details(job)
+
+
+def show_details(job):
+    details = {
+        "Field": job["field"], "Hours": format_hours(job["hours"]) if job["hours"] else "",
+        "Start": job["start_date"], "Duration": job["duration"],
+        "German needed": job["german"], "Ad language": "English" if job["english"] else "German",
+        "Posted": job["posted_at"], "Last seen": job["last_seen"][:10], "Source": job["sources"],
+    }
+    st.markdown("  \n".join(f"**{name}:** {escape(value or 'not stated')}" for name, value in details.items()))
+    st.divider()
+    st.markdown(readable(job["description"]) or "No description available.")
+
+
+def main():
+    st.set_page_config(page_title="JobRadar", page_icon="📡", layout="wide")
+    st.title("📡 JobRadar")
+    try:
+        profile = load_profile()
+        profile["watchlist"] = load_watchlist()
+    except ValueError as error:
+        st.error(f"Problem in your settings: {error}")
+        return
+
+    jobs, hidden = load_jobs(profile)
+    hidden = [job for job in hidden if job["hidden"] == "full-time"]
+    if not jobs and not hidden:
+        st.info("No jobs yet. Run `.venv\\Scripts\\python.exe collect.py` first.")
+        return
+
+    # Hidden jobs only count once you have given them a status
+    counts = Counter(job["status"] for job in jobs + [job for job in hidden if job["status"] != "new"])
+    for column, status in zip(st.columns(len(database.STATUSES)), database.STATUSES):
+        column.metric(f"{STATUS_ICONS[status]} {status}", counts[status])
+
+    shown = show_filters(jobs, hidden)
+    with st.sidebar.expander("Career pages to check yourself"):
+        for link in profile["watchlist"]["links"]:
+            st.markdown(f"[{escape(link['name'])}]({link['url']})")
+
+    st.subheader(f"{len(shown)} jobs")
+    if not shown:
+        st.info("No job matches these filters.")
+    limit = st.session_state.setdefault("limit", PAGE_SIZE)
+    for job in shown[:limit]:
+        show_job(job)
+    if len(shown) > limit and st.button(f"Show more ({len(shown) - limit} left)"):
+        st.session_state["limit"] += PAGE_SIZE
+        st.rerun()
+
+
+main()

@@ -1,0 +1,9 @@
+[server]
+address = "localhost"      # only this computer can open the dashboard
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"     # no "Deploy" button: this tool is private

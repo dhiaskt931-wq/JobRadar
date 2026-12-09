@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS job_sources (
 JOB_COLUMNS = ["title", "company", "url", "location", "work_mode", "job_type", "field",
                "occupation", "description", "working_time", "pay", "start_date",
                "duration", "posted_at", "sports"]
+STATUSES = ["new", "interested", "applied", "interview", "rejected"]
 GENERIC_WORDS = {"werkstudent", "working", "student", "praktikum", "praktikant",
                  "pflichtpraktikum", "intern", "internship", "it", "im", "bereich", "in", "und"}
 
@@ -123,6 +124,13 @@ def save_job(db, job):
     db.execute("INSERT INTO job_sources VALUES (?, ?, ?, ?)",
                (job.source, job.source_id, job_id, job.url))
     return result
+
+
+def set_status(db, job_id, status):
+    if status not in STATUSES:
+        raise ValueError(f"unknown status '{status}'")
+    with db:
+        db.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
 
 
 def all_jobs(db):
