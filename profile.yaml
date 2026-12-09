@@ -1,0 +1,106 @@
+# JobRadar profile: edit this file to change what is found and how it is ranked.
+# Check your changes with:  .venv\Scripts\python.exe config.py
+
+student:
+  degree: Technische Informatik
+  university: BHT Berlin
+  semester: 2
+
+# Levels: basic | good | strong
+skills:
+  Python: good
+  AI coding tools (Claude Code): good
+  C: basic
+  SQL: basic
+  JavaScript: basic
+  React: basic
+  FastAPI: basic
+  REST APIs: basic
+  pandas: basic
+  Data analysis: basic
+  Git: basic
+  GitHub: basic
+  Arduino: basic
+  Raspberry Pi: basic
+  Circuit design: basic
+
+courses:
+  - Programming
+  - Digital Technology
+  - Mathematics
+  - Electrical Engineering Basics
+
+projects:
+  - name: Football Analytics Dashboard
+    description: FastAPI + React app with StatsBomb/ESPN data, built with AI-assisted development
+  - name: World Cup 2022 prediction
+    description: Prediction script
+
+# Most interesting first. Jobs outside these fields are dropped.
+fields:
+  - data/AI
+  - software development
+  - web
+  - embedded
+  - DevOps
+  - IT
+
+# Kept in the list, but ranked low
+low_priority_roles:
+  - IT support
+  - helpdesk
+
+languages:
+  English: C1        # best language, preferred at work
+  German: C1         # fine for daily communication, weaker in deep technical talks
+  French: B2
+  Arabic: native
+
+availability:
+  earliest_start: 2027-01-01
+  werkstudent_hours_per_week:
+    min: 15
+    max: 20
+  full_time_internships: true   # flexible; always show start date and duration
+
+job_types:
+  - Werkstudent
+  - Praktikum
+  - Pflichtpraktikum
+  - other
+
+pflichtpraktikum:
+  required_by_degree: true
+  duration_weeks: 20
+  semester: null                # TODO: find out which semester
+  only_mandatory_label: Pflichtpraktikum only
+  only_mandatory_penalty: false # rank these postings normally
+
+pay:
+  min_hourly_wage: null         # no minimum
+  rank_unpaid_lower: false      # paid and unpaid rank the same
+
+location:
+  # Best first. Everything else is excluded.
+  priority:
+    - Berlin on-site/hybrid
+    - remote at a German company
+    - remote at a European company
+  # Football / sports-tech jobs only: also on-site/hybrid anywhere in Germany or Europe
+  football_anywhere_in_europe: true
+
+football:
+  badge: "⚽"
+  stars_if_good_fit: 5
+  max_stars_if_bad_fit: 4
+
+stars:
+  5: Football / sports-tech job that also fits my degree
+  4: Strong skill match, in Berlin, English-friendly
+  3: Good match with one weakness (e.g. remote instead of Berlin)
+  2: Weak skill match, or fluent German required for technical work
+  1: Barely fits
+
+exclusions:
+  companies: []
+  industries: []

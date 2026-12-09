@@ -1,0 +1,22 @@
+# Secrets
+.env
+
+# Local database and downloads
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Local Claude Code settings
+.claude/settings.local.json
