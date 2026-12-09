@@ -35,7 +35,8 @@ and solid so v2 can build on it.
 - **IT support/helpdesk:** keep, but rank low.
 - **Exclusions:** none. Show all companies and industries.
 - **Language:** English preferred. German is fine for daily communication. Flag
-  jobs that require fluent/native German for technical work.
+  jobs that require fluent/native German for technical work. Limits are set in
+  `german_max_stars`: fluent = 3 stars at most, native = 2.
 
 ## Sources
 - Bundesagentur für Arbeit Jobsuche API
@@ -53,6 +54,8 @@ and solid so v2 can build on it.
 - Python, SQLite, Streamlit
 - Config in `profile.yaml`, loaded and checked by `config.py`; secrets in `.env` (never committed)
 - `collect.py` runs the collectors; `database.py` stores and deduplicates jobs
+- `ranking/facts.py` reads facts from the ad text; `ranking/ranker.py` gives stars and
+  a reason. Ranks are calculated when jobs are shown, never stored.
 - Tests: `.venv\Scripts\python.exe -m unittest` (offline, no network)
 - Folders: `collectors/`, `ranking/`, `app/`, `data/` (git-ignored)
 - Windows: use `.venv\Scripts\python.exe` (create the venv with `py`)

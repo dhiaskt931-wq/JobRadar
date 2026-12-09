@@ -14,6 +14,7 @@ SECTIONS = [
     "student", "skills", "fields", "low_priority_roles", "languages",
     "availability", "job_types", "pflichtpraktikum", "pay", "location",
     "football", "stars", "exclusions", "field_keywords",
+    "skill_aliases", "off_topic_words", "german_max_stars",
 ]
 SKILL_LEVELS = ["strong", "good", "basic"]
 
@@ -34,6 +35,10 @@ def load_profile(path=PROFILE_PATH):
     for skill, level in profile["skills"].items():
         if level not in SKILL_LEVELS:
             raise ValueError(f"Skill '{skill}' has unknown level '{level}'")
+
+    unknown = set(profile["skill_aliases"]) - set(profile["skills"])
+    if unknown:
+        raise ValueError(f"skill_aliases: {', '.join(sorted(unknown))} is not in 'skills'")
 
     hours = profile["availability"]["werkstudent_hours_per_week"]
     if not 0 < hours["min"] <= hours["max"]:

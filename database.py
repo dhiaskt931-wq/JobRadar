@@ -125,10 +125,8 @@ def save_job(db, job):
     return result
 
 
-def all_jobs(db, full_time=True):
-    """All jobs, newest first. full_time=False hides jobs that are only full-time."""
+def all_jobs(db):
     return db.execute(
         "SELECT jobs.*, (SELECT group_concat(source, ' + ') FROM "
         "(SELECT DISTINCT source FROM job_sources WHERE job_id = jobs.id)) AS sources "
-        "FROM jobs WHERE ? OR working_time != 'full-time' ORDER BY posted_at DESC, id",
-        (full_time,)).fetchall()
+        "FROM jobs ORDER BY posted_at DESC, id").fetchall()

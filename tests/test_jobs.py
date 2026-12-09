@@ -156,13 +156,6 @@ class Deduplication(unittest.TestCase):
         self.assertEqual(jobs[0]["description"], "much longer text")
         self.assertEqual(set(jobs[0]["sources"].split(" + ")), {"a", "b"})
 
-    def test_full_time_jobs_can_be_hidden(self):
-        for number, time in enumerate(["part-time", "full-time", "part-time/full-time", ""]):
-            database.save_job(self.db, Job("a", str(number), f"Praktikum Python Nr {number}", "Firm",
-                                           "url", working_time=time))
-        shown = [job["working_time"] for job in database.all_jobs(self.db, full_time=False)]
-        self.assertCountEqual(shown, ["part-time", "part-time/full-time", ""])
-
     def test_generic_titles_need_the_same_text(self):
         self.save("a", "1", "Werkstudent (m/w/d)", "Python")
         self.assertEqual(self.save("a", "2", "Werkstudent (m/w/d)", "Java"), "new")

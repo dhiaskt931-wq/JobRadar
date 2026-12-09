@@ -24,6 +24,21 @@ skills:
   Raspberry Pi: basic
   Circuit design: basic
 
+# Other words for my skills in job ads. Skills not listed here are searched by name.
+# Same matching as field_keywords: UPPERCASE words must match exactly.
+skill_aliases:
+  AI coding tools (Claude Code): [claude, chatgpt, copilot, cursor, LLM, KI-Tools, ai tools, ai workflows, agentic]
+  C: [C/C++, C-Programmierung, embedded C, programming in C]
+  SQL: [SQL, mysql, postgres, datenbank, relational database]
+  JavaScript: [javascript, typescript]
+  React: [react.js, reactjs, "react,", "react ", "react/", "react)"]
+  REST APIs: [REST, API, APIs, rest-api]
+  pandas: [pandas, numpy]
+  Data analysis: [datenanaly, datenauswert, data analy, analytics, power bi, powerbi, tableau, dashboard]
+  Git: [git, gitlab, versionsverwaltung, version control]
+  Arduino: [arduino, mikrocontroller, microcontroller]
+  Circuit design: [schaltung, circuit, leiterplatte, PCB]
+
 courses:
   - Programming
   - Digital Technology
@@ -49,6 +64,14 @@ fields:
 low_priority_roles:
   - IT support
   - helpdesk
+
+# Most stars a job can get when the ad asks for this level of German
+german_max_stars:
+  fluent: 3    # "fließend", "fluent"
+  native: 2    # "Muttersprache", "verhandlungssicher", C2
+
+# Titles with these words are mostly not technical, so they rank low
+off_topic_words: [HR, Human Resources, HR-Administration, HR-Digitalisierung, Recruiting, Eventmanagement, Kommunikation, Marketing, Sales, Business Development, Visual Design, "Founder's Associate", Umschulung, Accounting]
 
 languages:
   English: C1        # best language, preferred at work
@@ -99,8 +122,8 @@ football:
 stars:
   5: Football / sports-tech job that also fits my degree
   4: Strong skill match, in Berlin, English-friendly
-  3: Good match with one weakness (e.g. remote instead of Berlin)
-  2: Weak skill match, or fluent German required for technical work
+  3: Good match, or strong match with one weakness (e.g. remote, or fluent German required)
+  2: Weak skill match, or native-level German required
   1: Barely fits
 
 exclusions:
