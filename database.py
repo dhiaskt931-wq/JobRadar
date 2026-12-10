@@ -66,6 +66,10 @@ def connect(path=DB_PATH):
     db.executescript(inbox.SCHEMA)
     if "sports" not in [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]:
         db.execute("ALTER TABLE jobs ADD COLUMN sports INTEGER NOT NULL DEFAULT 0")  # older database
+    columns = [column["name"] for column in db.execute("PRAGMA table_info(applications)")]
+    for name in ("followed_up_at", "reminded_at"):
+        if name not in columns:
+            db.execute(f"ALTER TABLE applications ADD COLUMN {name} TEXT")
     return db
 
 

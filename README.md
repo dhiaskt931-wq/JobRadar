@@ -107,6 +107,13 @@ text of these emails go to Claude; the rest of your inbox is not read. A clear r
 updates the status, and Windows shows a notification. If JobRadar is not sure, it asks you. Wrong?
 Choose the right kind under "Replies" and click "Save". Please check your spam folder yourself.
 
+### Reminders
+
+If a company has not answered for 14 days (`follow_up_days` in `profile.yaml`), the dashboard shows the
+application under "No answer" and the autopilot mentions it once. "Write in Gmail" opens a prepared
+follow-up email that you check and send yourself. Then click "I asked" (the days start again) or
+"Stop waiting" (status "rejected").
+
 ### Autopilot
 
 Turn it on under "Autopilot" in the dashboard and choose a time. Windows Task Scheduler then runs

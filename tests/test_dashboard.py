@@ -11,7 +11,7 @@ import applications
 import database
 import gmail
 import inbox
-from app import apply_view
+from app import apply_view, reminder_view
 from app.filters import escape, filter_jobs, readable
 from collectors.common import Job
 from collectors.page import PageError
@@ -67,6 +67,7 @@ class Page(unittest.TestCase):
         example = load_applicant(Path(DASHBOARD).parent.parent / "applicant.example.yaml")
         for target, name, value in [(applications, "SENT_FOLDER", Path(folder.name) / "sent"),
                                     (apply_view, "load_applicant", lambda: example),
+                                    (reminder_view, "load_applicant", lambda: example),
                                     (gmail, "TOKEN", Path(folder.name) / "token.json"),
                                     (gmail, "CLIENT", Path(folder.name) / "client.json"),
                                     (apply_view, "_letter", lambda job: "Dear Hiring Team")]:
@@ -294,6 +295,19 @@ class Page(unittest.TestCase):
             page.button(key="autopilot_off").click().run()
             self.assertFalse(page.exception)
         self.assertEqual(powershell.call_count, 2)
+
+    def test_reminder(self):
+        self.ready(1)
+        db = database.connect()
+        job = dict(db.execute("SELECT * FROM jobs WHERE id = 1").fetchone())
+        applications.record(db, job, None, now=datetime.now() - timedelta(days=20))
+        db.close()
+        page = self.open()
+        self.assertTrue(any("No answer for 14 days" in box.label for box in page.expander))
+        page.button(key="asked_1").click().run()
+        self.assertFalse(page.exception)
+        self.assertFalse(any("No answer" in box.label for box in page.expander))
+        self.assertEqual(self.status(), "applied")
 
     def test_daily_limit(self):
         self.ready(1)

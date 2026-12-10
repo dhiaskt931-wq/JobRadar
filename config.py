@@ -75,6 +75,9 @@ def load_profile(path=PROFILE_PATH):
     limit = profile["applications"].get("daily_limit")
     if not isinstance(limit, int) or limit < 1:
         raise ValueError("applications: daily_limit must be a whole number, 1 or more")
+    days = profile["applications"].setdefault("follow_up_days", 14)
+    if not isinstance(days, int) or days < 1:
+        raise ValueError("applications: follow_up_days must be a whole number, 1 or more")
 
     return profile
 

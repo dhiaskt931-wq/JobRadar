@@ -20,6 +20,7 @@ import database
 import gmail
 import inbox
 import notifications
+import reminders
 from config import load_profile, load_watchlist
 from ranking.ranker import rank_jobs
 
@@ -145,6 +146,7 @@ def run(now=None):
     with closing(database.connect()) as db:
         new = [job for job in rank_jobs(database.all_jobs(db), profile)[0] if job["id"] > last_id]
         cvs = len(_ready(db) - before)
+        silent = reminders.announce(db, profile["applications"]["follow_up_days"], now)
     if replies:
         parts.append("Replies: " + ", ".join(f"{reply['company']} ({reply['kind']})" for reply in replies[:3]))
     parts.append(f"{len(new)} new job{'s' * (len(new) != 1)}")
@@ -152,6 +154,8 @@ def run(now=None):
         parts[-1] += f", best: {'★' * new[0]['stars']} {new[0]['title'][:60]}"
     if cvs:
         parts.append(f"{cvs} new CV{'s' * (cvs != 1)} to check")
+    if silent:
+        parts.append("No answer yet: " + ", ".join(entry["company"] for entry in silent[:3]))
     return _finish(now, parts, problems)
 
 

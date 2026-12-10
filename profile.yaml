@@ -150,3 +150,4 @@ drafts:
 
 applications:
   daily_limit: 10      # most applications per day
+  follow_up_days: 14   # remind me if a company has not answered after this many days

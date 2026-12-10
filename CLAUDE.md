@@ -4,7 +4,7 @@ Personal tool for a 2nd-semester Technische Informatik student at BHT Berlin.
 It finds Werkstudent jobs and internships, ranks them by the rules below, and
 tracks applications in a dashboard.
 
-**v1 (milestones 1-7) is done. Now: v2.** The dashboard is the only interface. Ranked
+**v1 (milestones 1-7) and v2 (milestones 8-14) are done.** The dashboard is the only interface. Ranked
 jobs already have a tailored CV and cover letter; the user checks the preview and
 clicks Apply; replies update the status. Keep it simple and solid.
 
@@ -82,6 +82,8 @@ clicks Apply; replies update the status. Keep it simple and solid.
   turns it on, in `app/autopilot_view.py`). It runs `collect.py`, `make_drafts.py --auto` (only if the
   user ticked it) and `inbox.check()`. It must never apply or send. Test with another task name on a
   copy, and remove that task. `notifications.py` shows Windows notifications.
+- `reminders.py` finds applications without news for `follow_up_days` and writes the follow-up text;
+  it opens as a draft in Gmail, the user sends it. `app/reminder_view.py` shows them.
 - `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
   `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),
   `drafts/pdfs.py` (runs CV-Builder's scripts, checks facts). `app/draft_view.py` shows them.

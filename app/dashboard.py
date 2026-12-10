@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))  # so the project modules are found
 import applications
 import apply_routes
 import database
-from app import add_job, apply_view, autopilot_view, draft_view, inbox_view
+from app import add_job, apply_view, autopilot_view, draft_view, inbox_view, reminder_view
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
@@ -175,6 +175,7 @@ def main():
     apply_view.show_gmail()
     autopilot_view.show(profile["drafts"]["max_per_run"])
     inbox_view.show(inbox_view.load())
+    reminder_view.show(profile["applications"]["follow_up_days"])
     if not jobs and not hidden:
         st.info("No jobs yet. Click the button above to collect some.")
         return
