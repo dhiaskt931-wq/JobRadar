@@ -70,6 +70,14 @@ or another portal. New jobs are checked after collecting; `python apply_routes.p
 checks them by hand. An email address counts only if the ad asks for applications
 there; other addresses are shown as "Contact" in the details.
 
+### Apply
+
+One-time setup: copy `applicant.example.yaml` to `applicant.yaml` and fill it in (it
+stays private). "Apply" opens the application kit: your PDFs, the link to the form and
+answers to copy. JobRadar sends nothing itself. After sending, click "I applied": the
+date, route and a copy of the files are saved, and the list is under "My applications".
+It stops you from applying twice for the same role and at `daily_limit` in `profile.yaml`.
+
 ## Ranking
 
 | Stars | Meaning |

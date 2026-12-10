@@ -20,3 +20,6 @@ Thumbs.db
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# My personal answers for application forms
+applicant.yaml

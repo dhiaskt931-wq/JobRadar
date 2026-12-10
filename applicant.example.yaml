@@ -1,0 +1,15 @@
+# Copy this file to applicant.yaml and fill it in. applicant.yaml is never committed.
+# These answers appear in the application kit. Leave a value empty ("") to fill it in yourself.
+first_name: "Sam"
+last_name: "Example"
+email: "sam@example.com"           # must be the address in your CV
+phone: "0170 1234567"
+street: "Example street 1"
+zip: "10115"
+city: "Berlin"
+github: "https://github.com/example"
+hourly_pay: 15                     # used for Werkstudent jobs if the ad names no pay
+answers:                           # German and English
+  start: {de: "1. Januar 2027", en: "1 January 2027"}
+  hours: {de: "15 bis 20 Stunden pro Woche", en: "15 to 20 hours per week"}
+  work_permit: {de: "", en: ""}

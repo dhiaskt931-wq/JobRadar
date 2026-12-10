@@ -147,3 +147,6 @@ drafts:
   min_stars: 3         # only jobs with at least this many stars; others have a button
   max_per_run: 15      # protects my Claude usage limits; the rest waits for the next run
   model: sonnet        # sonnet uses less of my limits than opus
+
+applications:
+  daily_limit: 10      # most applications per day

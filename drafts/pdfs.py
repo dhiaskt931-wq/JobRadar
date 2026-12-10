@@ -1,4 +1,5 @@
 """Turn Claude's answer into PDFs with CV-Builder's own scripts, and check the result."""
+import html
 import json
 import re
 import shutil
@@ -115,6 +116,14 @@ def create(job, answer, builder, target):
     for source, name in zip((cv_pdf, letter_pdf), names):
         shutil.copyfile(source, target / name)
     return target / names[0], target / names[1], warnings
+
+
+def letter_text(job, builder):
+    """The letter as plain text, for forms with a text box."""
+    company = folder_name(job)
+    letter = json.loads((Path(builder) / "output" / company / f"letter_{company}.json").read_text(encoding="utf-8"))
+    paragraphs = [letter["greeting"], *letter["paragraphs"], f"{letter['closing']}\n{letter['name']}"]
+    return html.unescape(re.sub(r"<[^>]+>", "", "\n\n".join(paragraphs)))
 
 
 def _run(builder, script, json_path, content):

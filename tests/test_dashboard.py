@@ -7,10 +7,13 @@ from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
+import applications
 import database
+from app import apply_view
 from app.filters import escape, filter_jobs, readable
 from collectors.common import Job
 from collectors.page import PageError
+from config import load_applicant
 from drafts import store
 
 DASHBOARD = str(Path(__file__).parent.parent / "app" / "dashboard.py")
@@ -59,6 +62,14 @@ class Page(unittest.TestCase):
         offline = patch("apply_routes.follow", side_effect=lambda url: ("other portal", url, ""))
         offline.start()
         self.addCleanup(offline.stop)
+        example = load_applicant(Path(DASHBOARD).parent.parent / "applicant.example.yaml")
+        for target, name, value in [(applications, "SENT_FOLDER", Path(folder.name) / "sent"),
+                                    (apply_view, "load_applicant", lambda: example),
+                                    (apply_view, "_letter", lambda job: "Dear Hiring Team")]:
+            replaced = patch.object(target, name, value)
+            replaced.start()
+            self.addCleanup(replaced.stop)
+        self.folder = Path(folder.name)
 
     def add(self, number, **changes):
         db = database.connect()
@@ -160,6 +171,63 @@ class Page(unittest.TestCase):
         page.button(key="cv_1").click().run()
         self.assertFalse(page.exception)
         self.assertIn("file is missing", page.warning[0].value)
+
+    def ready(self, number):
+        self.add(number)
+        for name in ("cv.pdf", "letter.pdf"):
+            (self.folder / name).write_bytes(b"pdf")
+        db = database.connect()
+        store.request(db, number)
+        store.update(db, number, state="ready", verdict="GREENLIT", language="en", warnings=["Check SQL"],
+                     cv_path=str(self.folder / "cv.pdf"), letter_path=str(self.folder / "letter.pdf"))
+        db.close()
+
+    def test_apply_and_undo(self):
+        self.ready(1)
+        page = self.open()
+        page.button(key="apply_1").click().run()
+        self.assertFalse(page.exception)
+        self.assertIn("Check SQL", page.warning[0].value)
+        self.assertIn("sam@example.com", [code.value for code in page.code])
+        self.assertEqual(self.status(), "new")  # opening the kit changes nothing
+
+        page.button(key="applied_1").click().run()
+        self.assertFalse(page.exception)
+        self.assertEqual(self.status(), "applied")
+        self.assertIn("Applied", page.button(key="apply_1").label)
+        self.assertEqual(len(list((self.folder / "sent" / "1").iterdir())), 2)
+
+        page.button(key="apply_1").click().run()
+        page.button(key="undo_1").click().run()
+        self.assertFalse(page.exception)
+        self.assertEqual(self.status(), "interested")
+
+    def test_no_second_application_for_the_same_role(self):
+        self.ready(1)
+        self.ready(2)
+        db = database.connect()
+        job = dict(db.execute("SELECT * FROM jobs WHERE id = 2").fetchone())
+        applications.record(db, {**job, "id": 1}, None)
+        db.close()
+        page = self.open()
+        page.button(key="apply_2").click().run()
+        self.assertIn("already applied", page.error[0].value)
+        self.assertNotIn("applied_2", [button.key for button in page.button])
+
+    def test_daily_limit(self):
+        self.ready(1)
+        page = self.open()
+        with patch.object(applications, "sent_today", return_value=10):
+            page.button(key="apply_1").click().run()
+        self.assertIn("daily limit", page.error[0].value)
+        self.assertNotIn("applied_1", [button.key for button in page.button])
+
+    def test_status_set_by_hand_is_logged(self):
+        self.add(1)
+        self.open().selectbox(key="status_1").select("applied").run()
+        db = database.connect()
+        self.assertEqual(list(applications.all_applications(db)), [1])
+        db.close()
 
     def field(self, page, label):
         return next(field for field in page.text_input if field.label == label)

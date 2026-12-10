@@ -12,11 +12,13 @@ from dotenv import dotenv_values
 PROFILE_PATH = Path(__file__).parent / "profile.yaml"
 WATCHLIST_PATH = Path(__file__).parent / "watchlist.yaml"
 ENV_PATH = Path(__file__).parent / ".env"
+APPLICANT_PATH = Path(__file__).parent / "applicant.yaml"
+APPLICANT_FIELDS = ["first_name", "last_name", "email", "phone", "street", "zip", "city", "github", "hourly_pay"]
 SECTIONS = [
     "student", "skills", "fields", "low_priority_roles", "languages",
     "availability", "job_types", "pflichtpraktikum", "pay", "location",
     "football", "stars", "exclusions", "field_keywords",
-    "skill_aliases", "off_topic_words", "german_max_stars", "drafts",
+    "skill_aliases", "off_topic_words", "german_max_stars", "drafts", "applications",
 ]
 SKILL_LEVELS = ["strong", "good", "basic"]
 
@@ -70,6 +72,10 @@ def load_profile(path=PROFILE_PATH):
         raise ValueError("drafts: max_per_run must be a whole number, 0 or more")
     drafts.setdefault("model", "")
 
+    limit = profile["applications"].get("daily_limit")
+    if not isinstance(limit, int) or limit < 1:
+        raise ValueError("applications: daily_limit must be a whole number, 1 or more")
+
     return profile
 
 
@@ -86,6 +92,24 @@ def load_watchlist(path=WATCHLIST_PATH):
     except (KeyError, TypeError) as error:
         raise ValueError(f"watchlist.yaml: an entry is incomplete ({error})") from error
     return watchlist
+
+
+def load_applicant(path=APPLICANT_PATH):
+    """Return the personal answers for application forms."""
+    if not Path(path).is_file():
+        raise ValueError("applicant.yaml is missing. Copy applicant.example.yaml and fill it in.")
+    try:
+        applicant = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+        missing = [name for name in APPLICANT_FIELDS if name not in applicant]
+        for answer in ("start", "hours", "work_permit"):
+            applicant["answers"][answer]["de"], applicant["answers"][answer]["en"]
+    except yaml.YAMLError as error:
+        raise ValueError(f"applicant.yaml is not valid YAML: {error}") from error
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"applicant.yaml is incomplete ({error}). Compare it with applicant.example.yaml.") from error
+    if missing:
+        raise ValueError(f"applicant.yaml: {', '.join(missing)} is missing")
+    return applicant
 
 
 def cv_builder_path(path=ENV_PATH):

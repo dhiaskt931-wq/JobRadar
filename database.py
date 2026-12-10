@@ -9,6 +9,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import applications
 from drafts import store
 
 DB_PATH = Path(__file__).parent / "data" / "jobs.db"
@@ -60,6 +61,7 @@ def connect(path=DB_PATH):
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
     store.prepare(db)
+    db.executescript(applications.SCHEMA)
     if "sports" not in [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]:
         db.execute("ALTER TABLE jobs ADD COLUMN sports INTEGER NOT NULL DEFAULT 0")  # older database
     return db
@@ -73,7 +75,7 @@ def known_ids(db, source):
     return {row["source_id"] for row in rows}
 
 
-def _simplify(text):
+def simplify(text):
     """'Werkstudent:in IT (m/w/d)' and 'Werkstudent IT' become the same text."""
     text = text.lower()
     text = re.sub(r"\([^()]*\b[mwfdx]\b[^()]*\)|\(all genders\)", " ", text)  # (m/w/d)
@@ -83,12 +85,12 @@ def _simplify(text):
 
 
 def make_fingerprint(job):
-    return "|".join([_simplify(job.company), _simplify(job.title), _simplify(job.location)])
+    return "|".join([simplify(job.company), simplify(job.title), simplify(job.location)])
 
 
 def _is_generic(title):
     """True for titles like "Werkstudent (m/w/d)" that do not name the actual job."""
-    words = [word for word in _simplify(title).split() if word not in GENERIC_WORDS]
+    words = [word for word in simplify(title).split() if word not in GENERIC_WORDS]
     return len(words) < 2
 
 
@@ -97,7 +99,7 @@ def _find_duplicate(db, job, fingerprint):
     must match too, because companies post different jobs all titled "Werkstudent"."""
     rows = db.execute("SELECT id, description FROM jobs WHERE fingerprint = ?", (fingerprint,))
     for row in rows.fetchall():
-        same_text = job.description and _simplify(row["description"]) == _simplify(job.description)
+        same_text = job.description and simplify(row["description"]) == simplify(job.description)
         if same_text or not _is_generic(job.title):
             return row["id"]
     return None

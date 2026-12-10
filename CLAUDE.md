@@ -62,6 +62,10 @@ clicks Apply; replies update the status. Keep it simple and solid.
   `app/add_job.py` is its form. Jobs added by hand are never hidden.
 - `apply_routes.py` finds out how to apply (table `routes`). Addresses for questions are
   never used as application addresses. Paid-click links are not opened automatically.
+- `applications.py` has the application log, the safety checks and the form answers (personal
+  data only in the git-ignored `applicant.yaml`); `app/apply_view.py` shows the kit.
+  Milestone 11 order: kit (done), Personio / Lever with a visible browser, Gmail last.
+  Extra documents (enrolment certificate, grades) are never added automatically.
 - `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
   `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),
   `drafts/pdfs.py` (runs CV-Builder's scripts, checks facts). `app/draft_view.py` shows them.
