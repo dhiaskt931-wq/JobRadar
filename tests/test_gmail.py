@@ -63,8 +63,9 @@ class Sending(unittest.TestCase):
         self.assertEqual(self.post.call_count, 1)
 
     def test_refused_email_is_not_logged(self):
-        self.post.return_value.status_code = 403
-        self.assertRaisesRegex(gmail.GmailError, "Nothing was sent", self.send)
+        for text, message in (("", "Nothing was sent"), ("reason: accessNotConfigured", "turned off")):
+            self.post.return_value = Mock(status_code=403, text=text)
+            self.assertRaisesRegex(gmail.GmailError, message, self.send)
         self.assertEqual(self.state(), ("new", []))
 
     def test_broken_connection_is_never_sent_again(self):

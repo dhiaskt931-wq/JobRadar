@@ -138,6 +138,9 @@ def deliver(message, access):
         raise Uncertain from error
     if answer.status_code >= 500:
         raise Uncertain
+    if answer.status_code == 403 and "accessNotConfigured" in answer.text:
+        raise GmailError("Nothing was sent: the Gmail API is turned off in your Google Cloud project. Turn it on "
+                         "(README, \"Connect Gmail\", step 2), wait 5 minutes and try again.")
     if answer.status_code != 200:
         raise GmailError(f"Gmail refused the email (error {answer.status_code}). Nothing was sent.")
 
