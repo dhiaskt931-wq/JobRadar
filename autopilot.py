@@ -160,7 +160,7 @@ def _finish(now, parts, problems):
     report = {"at": now.isoformat(timespec="seconds"), "ok": not problems, "text": text}
     with closing(database.connect()) as db:
         _save(db, "autopilot_report", report)
-    notifications.show("JobRadar: good morning" if now.hour < 12 else "JobRadar", text)
+    notifications.show("JobRadar: SBEH NOUR NSHALLAH ZINA " if now.hour < 12 else "JobRadar", text)
     print(f"{report['at']} finished. {text}", flush=True)
     return report
 
