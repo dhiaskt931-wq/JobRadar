@@ -214,6 +214,23 @@ class Page(unittest.TestCase):
         self.assertIn("already applied", page.error[0].value)
         self.assertNotIn("applied_2", [button.key for button in page.button])
 
+    def test_fill_button(self):
+        self.ready(1)
+        db = database.connect()
+        with db:
+            db.execute("INSERT OR REPLACE INTO routes (job_id, route, target, email, contact, checked_at) "
+                       "VALUES (1, 'Personio', 'https://firm.jobs.personio.de/job/1', '', '', '2027-01-01')")
+        db.close()
+        page = self.open()
+        page.button(key="apply_1").click().run()
+        result = {"filled": ["Email"], "missing": ["Birthday"], "optional": []}
+        with patch("form_filler.start", return_value=result) as start:
+            page.button(key="fill_1").click().run()
+        self.assertFalse(page.exception)
+        start.assert_called_once_with(1)
+        self.assertIn("Birthday", page.warning[-1].value)
+        self.assertEqual(self.status(), "new")  # filling in is not applying
+
     def test_daily_limit(self):
         self.ready(1)
         page = self.open()

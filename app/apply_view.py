@@ -8,6 +8,7 @@ import streamlit as st
 import applications
 import apply_routes
 import database
+import form_filler
 from app.filters import escape
 from config import cv_builder_path, load_applicant
 from drafts import pdfs
@@ -131,8 +132,30 @@ def _show_route(job, applicant, german):
         st.caption("Attach both PDFs.")
         return
     target = route["target"] if route else job["url"]
-    if target.startswith(("https://", "http://")):
-        st.link_button("Open the application page ↗", target, type="primary")
+    if not target.startswith(("https://", "http://")):
+        return
+    can_fill = form_filler.supported(target)
+    if can_fill:
+        _show_filler(job)
+    st.link_button("Open the application page ↗", target, type="secondary" if can_fill else "primary")
+
+
+def _show_filler(job):
+    st.caption("JobRadar opens the form in a browser window, fills it in and attaches your CV and letter. "
+               "It never sends the form: you check it and click send. Some websites upload the PDFs as soon as "
+               "they are attached, so check your documents first.")
+    result = None
+    if st.button("🖊️ Fill in the form for me", key=f"fill_{job['id']}", type="primary"):
+        with st.spinner("Opening the browser and filling in the form..."):
+            result = form_filler.start(job["id"])
+    if not result:
+        return
+    if "error" in result:
+        st.error(escape(result["error"]))
+        return
+    st.success("The form is filled in. Check it in the browser window and send it there.")
+    if result["missing"]:
+        st.warning("Please answer these yourself: " + escape(", ".join(result["missing"])))
 
 
 def _letter(job):

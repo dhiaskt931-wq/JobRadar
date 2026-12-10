@@ -64,8 +64,12 @@ clicks Apply; replies update the status. Keep it simple and solid.
   never used as application addresses. Paid-click links are not opened automatically.
 - `applications.py` has the application log, the safety checks and the form answers (personal
   data only in the git-ignored `applicant.yaml`); `app/apply_view.py` shows the kit.
-  Milestone 11 order: kit (done), Personio / Lever with a visible browser, Gmail last.
+  Milestone 11 order: kit (done), Personio / Lever with a visible browser (done), Gmail last.
   Extra documents (enrolment certificate, grades) are never added automatically.
+- `form_filler.py` fills in Personio / Greenhouse / Lever forms with Playwright (installed Edge) in
+  its own process. It must never click, press keys or submit (a test checks this), only works on the
+  real domains (`supported`), and leaves personal or unclear questions to the user. Never test it by
+  typing into a real company's form.
 - `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
   `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),
   `drafts/pdfs.py` (runs CV-Builder's scripts, checks facts). `app/draft_view.py` shows them.

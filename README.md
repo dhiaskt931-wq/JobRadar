@@ -76,6 +76,11 @@ One-time setup: copy `applicant.example.yaml` to `applicant.yaml` and fill it in
 stays private). "Apply" opens the application kit: your PDFs, the link to the form and
 answers to copy. JobRadar sends nothing itself. After sending, click "I applied": the
 date, route and a copy of the files are saved, and the list is under "My applications".
+
+For Personio, Greenhouse and Lever there is also "Fill in the form for me": a visible
+Microsoft Edge window opens with your details and PDFs filled in. A yellow note lists what
+you still have to answer (e.g. date of birth, consent). You check it and click send yourself.
+
 It stops you from applying twice for the same role and at `daily_limit` in `profile.yaml`.
 
 ## Ranking
