@@ -140,10 +140,43 @@ def track_visit(db, now=None):
     last_active = saved.get("last_active")
     if last_active and now - datetime.fromisoformat(last_active) > VISIT_PAUSE:
         previous = last_active
-    with db:
-        db.executemany("INSERT OR REPLACE INTO settings VALUES (?, ?)",
-                       [("previous_visit", previous), ("last_active", now.isoformat(timespec="seconds"))])
+    save_setting(db, "previous_visit", previous)
+    save_setting(db, "last_active", now.isoformat(timespec="seconds"))
     return previous
+
+
+def save_setting(db, name, value):
+    with db:
+        db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (name, value))
+
+
+def get_setting(db, name):
+    row = db.execute("SELECT value FROM settings WHERE name = ?", (name,)).fetchone()
+    return row["value"] if row else ""
+
+
+def add_manual_job(db, job):
+    """Store a job the user added. Returns (job id, 'new', 'duplicate', 'updated' or 'known').
+
+    Adding the same link again corrects the job, unless another source also has it.
+    """
+    with db:
+        row = db.execute("SELECT job_id FROM job_sources WHERE url = ?", (job.url,)).fetchone()
+        if row:
+            job_id = row["job_id"]
+            others = db.execute("SELECT 1 FROM job_sources WHERE job_id = ? AND url != ?",
+                                (job_id, job.url)).fetchone()
+            own = db.execute("SELECT 1 FROM job_sources WHERE url = ? AND source LIKE 'manual%'",
+                             (job.url,)).fetchone()
+            if others or not own:
+                return job_id, "known"
+            values = {column: asdict(job)[column] for column in JOB_COLUMNS}
+            values.update(fingerprint=make_fingerprint(job), last_seen=datetime.now().isoformat(timespec="seconds"))
+            db.execute(f"UPDATE jobs SET {', '.join(f'{name} = ?' for name in values)} WHERE id = ?",
+                       [*values.values(), job_id])
+            return job_id, "updated"
+        result = save_job(db, job)
+        return db.execute("SELECT job_id FROM job_sources WHERE url = ?", (job.url,)).fetchone()[0], result
 
 
 def set_status(db, job_id, status):

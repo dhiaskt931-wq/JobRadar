@@ -7,6 +7,7 @@
 """
 import sys
 from collections import Counter
+from datetime import datetime
 
 import requests
 
@@ -36,6 +37,7 @@ def run_collectors(db, profile):
             results = Counter(database.save_job(db, job) for job in jobs)
         print(f"  {len(jobs)} matching jobs: {results['new']} new, "
               f"{results['duplicate']} duplicates, {results['known']} already known")
+    database.save_setting(db, "last_collected", datetime.now().isoformat(timespec="seconds"))
     return failed
 
 

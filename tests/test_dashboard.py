@@ -122,6 +122,27 @@ class Page(unittest.TestCase):
             page.button(key="collect").click().run()
         self.assertIn("went wrong", page.warning[0].value)
 
+    def click(self, page, label):
+        next(button for button in page.button if button.label == label).click().run()
+        self.assertFalse(page.exception)
+
+    def test_add_job_by_hand(self):
+        page = self.open()
+        self.click(page, "Read the ad")
+        self.assertIn("https://", page.error[0].value)
+
+        page.text_input[0].input("https://www.linkedin.com/jobs/view/77?trk=x")
+        page.text_area[0].input("Werkstudent Python Backend\nBerlin\nYou work with Python, SQL and Git in our team.")
+        self.click(page, "Read the ad")
+        self.click(page, "Save job")
+        self.assertIn("company", page.error[0].value)
+
+        next(field for field in page.text_input if field.label == "Company *").input("Example Labs")
+        self.click(page, "Save job")
+        self.assertIn("Added: ★★★★", page.success[0].value)
+        self.assertEqual(self.status(), "interested")
+        self.assertEqual(page.selectbox(key="status_1").value, "interested")
+
     def test_status_filter_and_show_more(self):
         for number in range(30):
             self.add(number)

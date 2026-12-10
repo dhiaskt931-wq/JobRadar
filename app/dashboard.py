@@ -12,6 +12,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))  # so the project modules are found
 
 import database
+from app import add_job
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
@@ -23,10 +24,11 @@ STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "intervi
 def load_jobs(profile):
     with closing(database.connect()) as db:
         last_visit = database.track_visit(db)
+        last_collected = database.get_setting(db, "last_collected")
         jobs, hidden = rank_jobs(database.all_jobs(db), profile)
     for job in jobs + hidden:
         job["is_new"] = job["first_seen"] > last_visit
-    return jobs, hidden
+    return jobs, hidden, last_collected
 
 
 def collect_jobs():
@@ -43,12 +45,11 @@ def collect_jobs():
     st.rerun()
 
 
-def show_collect_button(jobs):
+def show_collect_button(jobs, last):
     left, right = st.columns([1, 3], vertical_alignment="center")
     if left.button("🔄 Collect new jobs", key="collect", type="primary", width="stretch"):
         collect_jobs()
-    if jobs:
-        last = max(job["last_seen"] for job in jobs)
+    if last:
         right.caption(f"Last collected: {last[:16].replace('T', ' ')} · "
                       f"✨ {sum(job['is_new'] for job in jobs)} new since your last visit")
     if "report" in st.session_state:
@@ -136,9 +137,10 @@ def main():
         st.error(f"Problem in your settings: {error}")
         return
 
-    jobs, hidden = load_jobs(profile)
+    jobs, hidden, last_collected = load_jobs(profile)
     hidden = [job for job in hidden if job["hidden"] == "full-time"]
-    show_collect_button(jobs)
+    show_collect_button(jobs, last_collected)
+    add_job.show(profile, jobs)
     if not jobs and not hidden:
         st.info("No jobs yet. Click the button above to collect some.")
         return

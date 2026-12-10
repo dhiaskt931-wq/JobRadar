@@ -40,6 +40,12 @@ Opens in the browser, only on this computer. Filter the ranked list, read the
 details and set a status per job. "Collect new jobs" fetches new ones, and ✨ marks
 everything found since your last visit. Stop it with `Ctrl + C` in the terminal.
 
+### Add a job by hand
+
+For LinkedIn, StepStone or any other site: open "Add a job by hand", paste the
+link and the ad text, check what JobRadar understood, and save. JobRadar never
+opens the link itself. Adding the same link again corrects the job.
+
 ## Ranking
 
 | Stars | Meaning |
@@ -81,5 +87,5 @@ Every job also shows a short reason. Skills, German limits and other rules are i
 - [x] 3. Football / sports-tech watchlist
 - [x] 4. Rule-based ranking
 - [x] 5. Dashboard
-- [ ] 6. Add job manually
+- [x] 6. Add job manually
 - [ ] 7. Prepare CV button

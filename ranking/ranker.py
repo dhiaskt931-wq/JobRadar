@@ -43,7 +43,7 @@ def rank_job(job, profile):
     skills = matching_skills(f"{job['title']}\n{text}", profile)
     points = sum(SKILL_POINTS[profile["skills"][skill]] for skill in skills)
     off_topic = _contains(job["title"], profile["off_topic_words"])
-    loose = job["field"] == "loose fit"
+    loose = job["field"] in ("loose fit", "other")
     fit = ("weak" if off_topic or loose or not points
            else "strong" if points >= POINTS_FOR_STRONG_MATCH else "good")
 
@@ -97,6 +97,8 @@ def add_facts(job, text):
 
 
 def _why_hidden(job, profile):
+    if "manual" in (job.get("sources") or ""):
+        return ""  # the user added it on purpose
     if job["working_time"] == "full-time" and not profile["availability"]["full_time_internships"]:
         return "full-time"
     if job["location"] != "Berlin" and job["work_mode"] != "remote" and not job["sports"]:
@@ -117,6 +119,8 @@ def _weaknesses(job, profile):
         found.append(("⚠ fluent German required", 1))
     if job["min_semester"] and job["min_semester"] > profile["student"]["semester"]:
         found.append((f"⚠ from semester {job['min_semester']}", 1))
+    if job["working_time"] == "full-time" and not profile["availability"]["full_time_internships"]:
+        found.append(("⚠ full-time only", 1))
     if job["hours"] and job["job_type"] == "Werkstudent":
         mine = profile["availability"]["werkstudent_hours_per_week"]
         if job["hours"][1] < mine["min"] or job["hours"][0] > mine["max"]:
