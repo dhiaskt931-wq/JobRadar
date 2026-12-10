@@ -11,7 +11,7 @@ import applications
 import database
 import gmail
 from collectors.common import Job
-from config import load_applicant
+from config import load_applicant, load_profile
 from drafts import store
 
 APPLICANT = load_applicant(Path(__file__).parent.parent / "applicant.example.yaml")
@@ -77,7 +77,7 @@ class Sending(unittest.TestCase):
             self.assertRaises(gmail.GmailError, self.send)
 
     def test_checks_before_sending(self):
-        with patch.object(applications, "sent_today", return_value=10):
+        with patch.object(applications, "sent_today", return_value=load_profile()["applications"]["daily_limit"]):
             self.assertRaisesRegex(gmail.GmailError, "daily limit", self.send)
         self.assertRaisesRegex(gmail.GmailError, "address", self.send, to="other@firm.de")
         store.update(self.db, 1, state="failed")

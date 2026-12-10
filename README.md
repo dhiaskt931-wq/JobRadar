@@ -55,7 +55,7 @@ flowchart TD
 | Nothing is sent without me | "Send application" works only after I tick "I checked the CV, the letter, the address and the text" |
 | Forms are never submitted | The form filler contains no code that clicks, presses keys or submits, and a test checks this |
 | No double applications | The same role at the same company is blocked |
-| Daily limit | 10 applications per day by default (`daily_limit` in `profile.yaml`) |
+| Daily limit | 20 applications per day (`daily_limit` in `profile.yaml`) |
 | Everything is logged | Date, job, company, route and a copy of the files, stored only on my computer |
 | No invented skills | Claude may use only the master profile. A separate check shows warnings, and I read every CV |
 | Job ads are untrusted | Claude can only read files while it handles an ad: no commands, no internet, no writing |

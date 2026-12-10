@@ -15,7 +15,7 @@ from app import apply_view, reminder_view
 from app.filters import escape, filter_jobs, readable
 from collectors.common import Job
 from collectors.page import PageError
-from config import load_applicant
+from config import load_applicant, load_profile
 from drafts import store
 
 DASHBOARD = str(Path(__file__).parent.parent / "app" / "dashboard.py")
@@ -312,7 +312,7 @@ class Page(unittest.TestCase):
     def test_daily_limit(self):
         self.ready(1)
         page = self.open()
-        with patch.object(applications, "sent_today", return_value=10):
+        with patch.object(applications, "sent_today", return_value=load_profile()["applications"]["daily_limit"]):
             page.button(key="apply_1").click().run()
         self.assertIn("daily limit", page.error[0].value)
         self.assertNotIn("applied_1", [button.key for button in page.button])
