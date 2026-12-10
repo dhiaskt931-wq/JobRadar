@@ -1,89 +1,137 @@
-# JobRadar
+# 📡 JobRadar
 
-Finds Werkstudent jobs and internships for me, ranks them by my rules, and
-tracks my applications in a dashboard.
+A personal assistant for finding student jobs. JobRadar collects Werkstudent jobs and internships,
+ranks them against my profile, prepares a tailored CV and cover letter, helps me apply and tracks the replies,
+all in one local dashboard.
+
+**A human stays in control: nothing is ever sent without a preview and my click.**
+
+I built it as a Technische Informatik student at BHT Berlin, for my own job search, with AI-assisted development
+(Claude Code).
+
+![Dashboard with ranked jobs](docs/screenshots/dashboard.png)
+
+## Features
+
+- **Collects jobs** from the Bundesagentur für Arbeit, [Arbeitnow](https://www.arbeitnow.com) and the career pages of
+  football and sports-tech companies, and removes duplicates
+- **Ranks every job** with 1 to 5 stars and a short reason, using clear rules instead of a black box
+- **Reads the facts** from the ad: pay, hours per week, start date, German level, "remote" that is not really remote
+- **Writes a tailored CV and cover letter** with Claude, based only on a fixed master profile, and warns about
+  claims that are not in it
+- **Detects how to apply**: email, Personio, Greenhouse, Lever, LinkedIn or another portal
+- **Helps to apply**: sends emails with Gmail after confirmation, or fills in a form in a visible browser and stops
+- **Finds replies** in Gmail, sorts them (confirmation, rejection, interview, question) and updates the status
+- **Runs every day** with Windows Task Scheduler, and reminds me of applications without an answer
+
+## Screenshots
+
+All names, companies and addresses in the pictures are invented.
+
+| Ranked jobs, filters and status | Preview before an application is sent |
+|---|---|
+| [![Dashboard](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Apply window](docs/screenshots/apply.png)](docs/screenshots/apply.png) |
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Job sources] --> B[(SQLite<br>without duplicates)]
+    B --> C[Rule-based<br>ranking]
+    C --> D[Dashboard]
+    D --> E[CV and letter<br>with Claude]
+    E --> F{{I check<br>the preview}}
+    F -->|my click| G[Email with Gmail]
+    F -->|my click| H[Form filled in,<br>I submit it]
+    G --> I[Replies and<br>reminders]
+    H --> I
+    I --> D
+```
+
+### Human in the loop: the safety rules
+
+| Rule | How it is enforced |
+|---|---|
+| Nothing is sent without me | "Send application" works only after I tick "I checked the CV, the letter, the address and the text" |
+| Forms are never submitted | The form filler contains no code that clicks, presses keys or submits, and a test checks this |
+| No double applications | The same role at the same company is blocked |
+| Daily limit | 10 applications per day by default (`daily_limit` in `profile.yaml`) |
+| Everything is logged | Date, job, company, route and a copy of the files, stored only on my computer |
+| No invented skills | Claude may use only the master profile. A separate check shows warnings, and I read every CV |
+| Job ads are untrusted | Claude can only read files while it handles an ad: no commands, no internet, no writing |
+| The autopilot only prepares | It collects, checks replies and reminds. It never applies and never sends an email |
+| Websites are respected | LinkedIn is never opened or scraped, and robots.txt is followed for pasted links |
+
+### Ranking
+
+| Stars | Meaning |
+|---|---|
+| 5 | Football / sports-tech job that fits my degree |
+| 4 | Strong skill match in Berlin, no fluent German required |
+| 3 | Good match, or strong match with one weakness |
+| 2 | Weak match, native-level German required, or IT support |
+| 1 | Barely fits |
+
+Skills, locations, languages and all other rules are in `profile.yaml`. Changes take effect immediately.
+
+## Tech stack
+
+| Area | Used |
+|---|---|
+| Language and storage | Python, SQLite |
+| Dashboard | Streamlit |
+| AI | Claude Code without a chat window (`claude -p`), with structured JSON answers |
+| Email | Gmail API with OAuth 2.0 |
+| Forms | Playwright with Microsoft Edge |
+| Automation | Windows Task Scheduler and Windows notifications |
+| Tests | `unittest`, all offline |
 
 ## Setup (Windows, PowerShell)
 
+You need Windows 10 or 11 and Python (developed with 3.14). Microsoft Edge is needed to fill in forms, and
+[Claude Code](https://claude.com/claude-code) to make CVs and sort replies.
+
+**1. Install**
+
 ```powershell
+git clone https://github.com/dhiaskt931-wq/JobRadar.git
+cd JobRadar
 py -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Configure
-
-Edit `profile.yaml` (skills, preferences, star rules), then check it:
+**2. Add your profile.** Change `profile.yaml` to your skills and wishes, then check it:
 
 ```powershell
 .venv\Scripts\python.exe config.py
 ```
 
-## Collect jobs
+**3. Add your private settings.** Both new files are ignored by git:
 
 ```powershell
-.venv\Scripts\python.exe collect.py          # fetch new jobs (takes 1-2 minutes)
-.venv\Scripts\python.exe collect.py --list   # show every stored job, best first
-.venv\Scripts\python.exe collect.py --links  # sports companies to check by hand
+Copy-Item .env.example .env
+Copy-Item applicant.example.yaml applicant.yaml
 ```
 
-Job listings come from the Bundesagentur für Arbeit,
-[Arbeitnow](https://www.arbeitnow.com) and the career pages of the football and
-sports-tech companies in `watchlist.yaml`. Their jobs get a ⚽ badge.
+- `.env`: set `CV_BUILDER_PATH` to your CV-Builder folder (see below)
+- `applicant.yaml`: your name, address and standard answers for application forms
 
-## Dashboard
+**4. Collect jobs and open the dashboard**
 
 ```powershell
+.venv\Scripts\python.exe collect.py
 .venv\Scripts\python.exe -m streamlit run app/dashboard.py
 ```
 
-Opens in the browser, only on this computer. Filter the ranked list, read the
-details and set a status per job. "Collect new jobs" fetches new ones, and ✨ marks
-everything found since your last visit. Stop it with `Ctrl + C` in the terminal.
+The dashboard opens in your browser, only on your computer. Stop it with `Ctrl + C`.
 
-### Add a job by hand
+### CV-Builder (optional)
 
-Open "Add a job by hand", paste the link and click "Add job". JobRadar reads the
-page, saves the job and makes the CV and the letter. If the page is unclear, you
-check the fields first. LinkedIn is never opened, and some sites (such as
-StepStone) refuse programs: paste the ad text there as well. Adding the same link
-again corrects the job.
+CVs and letters are made by CV-Builder, a separate, paid project. **It is not part of this repository**, and
+JobRadar only calls it in its own folder. Without it, collecting, ranking, filters and tracking still work, but
+"Generate CV" and the "Apply" window do not.
 
-### CVs and cover letters
-
-JobRadar uses a separate CV-Builder project (not part of this repository) and
-Claude Code to write a CV and a cover letter for a job. One-time setup: copy
-`.env.example` to `.env` and enter the CV-Builder folder.
-
-- "Generate CV" makes both for one job. "Make CVs" does it for the best jobs.
-- "CV ready" opens the preview, the downloads and the assessment. ⚠ means: look closely.
-- `drafts` in `profile.yaml` sets the minimum stars, the limit per run and whether
-  drafts start automatically after collecting.
-- It uses your normal Claude login, so it counts towards your usage limits.
-
-The files are in `data/applications/`, and `data/drafts.log` shows what happened.
-Nothing is ever sent.
-
-### How to apply
-
-Every job shows its route: an email address, Personio, Greenhouse, Lever, LinkedIn
-or another portal. New jobs are checked after collecting; `python apply_routes.py`
-checks them by hand. An email address counts only if the ad asks for applications
-there; other addresses are shown as "Contact" in the details.
-
-### Apply
-
-One-time setup: copy `applicant.example.yaml` to `applicant.yaml` and fill it in (it
-stays private). "Apply" opens the application kit: your PDFs, the link to the form and
-answers to copy. JobRadar sends nothing itself. After sending, click "I applied": the
-date, route and a copy of the files are saved, and the list is under "My applications".
-
-For Personio, Greenhouse and Lever there is also "Fill in the form for me": a visible
-Microsoft Edge window opens with your details and PDFs filled in. A yellow note lists what
-you still have to answer (e.g. date of birth, consent). You check it and click send yourself.
-
-It stops you from applying twice for the same role and at `daily_limit` in `profile.yaml`.
-
-### Connect Gmail (once)
+### Connect Gmail (optional)
 
 Needed to send applications by email and to find replies. Use the Google account from your CV.
 
@@ -95,83 +143,49 @@ Needed to send applications by email and to find replies. Use the Google account
    https://console.cloud.google.com/auth/clients
 5. In the dashboard open "Gmail: not connected", add the file and click "Connect Gmail".
 
-Try "Send a test to myself" first. The login file and token stay in `data/gmail/` (private).
-JobRadar may send and read emails, but not change or delete them. It sends only after you tick the
-check box and click "Send application". Remove the access any time: https://myaccount.google.com/connections
+Try "Send a test to myself" first. JobRadar may send and read emails, but not change or delete them.
+Remove the access any time: https://myaccount.google.com/connections
 
-### Replies
+## Using it
 
-While the dashboard is open, JobRadar checks Gmail every 10 minutes for emails that mention a company
-you applied to. Claude sorts them (confirmation, rejection, interview, question), so the subject and
-text of these emails go to Claude; the rest of your inbox is not read. A clear rejection or invitation
-updates the status, and Windows shows a notification. If JobRadar is not sure, it asks you. Wrong?
-Choose the right kind under "Replies" and click "Save". Please check your spam folder yourself.
+- **Add a job by hand:** paste a link, and JobRadar reads the page and makes the CV and the letter. For LinkedIn and
+  sites that refuse programs (such as StepStone), paste the ad text as well.
+- **CVs:** "Generate CV" makes one, "Make CVs" makes them for the best jobs. ⚠ means: look closely. This uses your normal
+  Claude login and counts towards its limits. Settings are under `drafts` in `profile.yaml`.
+- **Apply:** opens your PDFs, the route and answers to copy. For Personio, Greenhouse and Lever, "Fill in the form for me"
+  opens Edge with your details filled in and lists what is still missing. You check it and click send.
+  If you applied outside JobRadar, click "I applied" so it is logged.
+- **Replies:** checked every 10 minutes while the dashboard is open. If JobRadar is not sure, it asks you.
+- **Reminders:** after 14 days without an answer (`follow_up_days`), "Write in Gmail" opens a prepared follow-up email.
+- **Autopilot:** choose a time in the dashboard. The computer must be on and you must be logged in; a missed run starts later.
+  If you move the folder, turn it off first and on again afterwards.
 
-### Reminders
+## Privacy
 
-If a company has not answered for 14 days (`follow_up_days` in `profile.yaml`), the dashboard shows the
-application under "No answer" and the autopilot mentions it once. "Write in Gmail" opens a prepared
-follow-up email that you check and send yourself. Then click "I asked" (the days start again) or
-"Stop waiting" (status "rejected").
+JobRadar has no server of its own. The database, CVs, application log and Gmail token stay in `data/` on your computer;
+`data/`, `.env` and `applicant.yaml` are ignored by git. Two things leave it for Claude: the job ad together with your
+master profile when a CV is made, and the subject and text of emails that mention a company you applied to.
+The rest of your inbox is not read.
 
-### Autopilot
-
-Turn it on under "Autopilot" in the dashboard and choose a time. Windows Task Scheduler then runs
-`autopilot.py` every day: it collects jobs, checks for replies and shows one notification. Making CVs
-is a separate check box (at most `max_per_run` per day). It never applies and never sends emails.
-The computer must be on and you must be logged in; a missed run starts later. The log is in
-`data/autopilot.log`. If you move the JobRadar folder, turn it off first and on again afterwards.
-
-## Ranking
-
-| Stars | Meaning |
-|---|---|
-| 5 | Football / sports-tech job that fits my degree |
-| 4 | Strong skill match in Berlin, no fluent German required |
-| 3 | Good match, or strong match with one weakness |
-| 2 | Weak match, native-level German required, or IT support |
-| 1 | Barely fits |
-
-Every job also shows a short reason. Skills, German limits and other rules are in
-`profile.yaml` and take effect immediately, without collecting again.
-
-## Test
+## Tests
 
 ```powershell
 .venv\Scripts\python.exe -m unittest
 ```
 
-## Structure
+155 tests run offline. They never send an email and never open a real application form.
+
+## Project structure
 
 | Path | Purpose |
 |---|---|
-| `profile.yaml` | My skills, preferences and star rules |
-| `watchlist.yaml` | Football / sports-tech companies to check |
-| `config.py` | Loads and checks `profile.yaml` |
-| `collect.py` | Runs all collectors |
+| `profile.yaml`, `watchlist.yaml`, `config.py` | Skills, rules and companies, and the code that checks them |
+| `collect.py`, `collectors/` | Fetch jobs from each source |
 | `database.py` | SQLite storage and deduplication |
-| `tests/` | Offline tests |
-| `collectors/` | Fetch jobs from each source |
-| `ranking/` | Star score and reason for each job |
+| `ranking/` | Facts from the ad text, stars and reasons |
+| `make_drafts.py`, `drafts/` | CVs and letters with Claude and CV-Builder |
+| `apply_routes.py`, `applications.py` | How to apply, application log and safety checks |
+| `form_filler.py`, `gmail.py` | Fill in forms, send and read emails |
+| `inbox.py`, `reminders.py`, `autopilot.py` | Replies, follow-ups and the daily run |
 | `app/` | Streamlit dashboard |
-| `data/` | Local SQLite database (not committed) |
-
-## Status
-
-- [x] 1. Project setup and `profile.yaml`
-- [x] 2. Collectors: Bundesagentur + Arbeitnow
-- [x] 3. Football / sports-tech watchlist
-- [x] 4. Rule-based ranking
-- [x] 5. Dashboard
-- [x] 6. Add job manually
-- [x] 7. Prepare CV button
-
-### v2
-
-- [x] 8. Automatic CV and cover letter drafts
-- [x] 9. Paste a link and get the full kit
-- [x] 10. Detect how to apply
-- [ ] 11. One-click apply, always with a preview first
-- [ ] 12. Inbox watcher and notifications
-- [ ] 13. Daily autopilot
-- [ ] 14. Follow-up reminders
+| `tests/` | Offline tests |

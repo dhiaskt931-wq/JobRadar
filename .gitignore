@@ -1,25 +1,45 @@
-# Secrets
+# Secrets and settings
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.claude/settings.local.json
 
-# Local database and downloads
+# Gmail login files, wherever they are saved
+credentials*.json
+client_secret*.json
+token*.json
+token*.pickle
+
+# My personal answers for application forms
+applicant.yaml
+
+# Local database, application log, sent files, drafts, Gmail token
 data/
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.bundle
+
+# CVs, cover letters and certificates
+*.pdf
+*.docx
+
+# CV-Builder is a separate, paid project
+cv-builder*/
+CV-Builder*/
+*CV-Plugin*/
+cv_builder*.py
+letter_builder.py
 
 # Python
 .venv/
 __pycache__/
 *.pyc
 
-# Streamlit secrets
-.streamlit/secrets.toml
-
 # Editor / OS
 .vscode/
 .idea/
 Thumbs.db
 .DS_Store
-
-# Local Claude Code settings
-.claude/settings.local.json
-
-# My personal answers for application forms
-applicant.yaml
