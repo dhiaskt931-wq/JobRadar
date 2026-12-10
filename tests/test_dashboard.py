@@ -10,6 +10,7 @@ from streamlit.testing.v1 import AppTest
 import database
 from app.filters import escape, filter_jobs, readable
 from collectors.common import Job
+from drafts import store
 
 DASHBOARD = str(Path(__file__).parent.parent / "app" / "dashboard.py")
 
@@ -126,26 +127,34 @@ class Page(unittest.TestCase):
         next(button for button in page.button if button.label == label).click().run()
         self.assertFalse(page.exception)
 
-    def test_prepare_cv(self):
+    def test_generate_cv_button(self):
         self.add(1)
         page = self.open()
-        with patch("subprocess.run") as run:
-            page.button(key="cv_1").click().run()
-            self.assertFalse(page.exception)
-            self.assertEqual(run.call_args.kwargs["input"].decode("utf-8"), "https://example.com")
-            self.assertTrue(any("claude" in code.value for code in page.code))
-            page.button(key="copy_text").click().run()
-            self.assertFalse(page.exception)
-            self.assertEqual(run.call_count, 2)  # the link is not copied again
-            self.assertIn("Python and SQL", run.call_args.kwargs["input"].decode("utf-8"))
-
-    def test_prepare_cv_without_clipboard(self):
-        self.add(1)
-        page = self.open()
-        with patch("subprocess.run", side_effect=OSError):
+        with patch("make_drafts.start_in_background") as start:
             page.button(key="cv_1").click().run()
         self.assertFalse(page.exception)
-        self.assertIn("did not work", page.warning[0].value)
+        start.assert_called_once()
+        self.assertTrue(any("waiting for CV" in text.value for text in page.caption))
+        self.assertIn("1 waiting", page.info[0].value)
+
+    def test_preview_of_a_draft(self):
+        self.add(1)
+        db = database.connect()
+        store.request(db, 1)
+        assessment = {"summary": "Fits.", "strengths": ["Python"], "gaps": ["Java"]}
+        store.update(db, 1, state="not_advised", verdict="NOT ADVISED", match_percent=40, assessment=assessment)
+        page = self.open()
+        page.button(key="cv_1").click().run()
+        self.assertFalse(page.exception)
+        self.assertTrue(any("Java" in text.value for text in page.markdown))
+
+        store.update(db, 1, state="ready", verdict="GREENLIT", cv_path="missing.pdf", letter_path="missing.pdf")
+        db.close()
+        page = self.open()
+        self.assertEqual(page.button(key="cv_1").label, "📄 CV ready")
+        page.button(key="cv_1").click().run()
+        self.assertFalse(page.exception)
+        self.assertIn("file is missing", page.warning[0].value)
 
     def test_add_job_by_hand(self):
         page = self.open()

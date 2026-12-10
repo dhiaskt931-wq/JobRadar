@@ -4,8 +4,9 @@ Personal tool for a 2nd-semester Technische Informatik student at BHT Berlin.
 It finds Werkstudent jobs and internships, ranks them by the rules below, and
 tracks applications in a dashboard.
 
-**v1 scope:** no Claude API, no Gmail, no automatic scheduling. Keep it simple
-and solid so v2 can build on it.
+**v1 (milestones 1-7) is done. Now: v2.** The dashboard is the only interface. Ranked
+jobs already have a tailored CV and cover letter; the user checks the preview and
+clicks Apply; replies update the status. Keep it simple and solid.
 
 ## Job rules
 - **Field:** jobs must fit the degree: software development, data/AI, embedded
@@ -58,7 +59,9 @@ and solid so v2 can build on it.
   a reason. Ranks are calculated when jobs are shown, never stored.
 - `collectors/manual.py` reads ads pasted by the user (no downloads);
   `app/add_job.py` is its form. Jobs added by hand are never hidden.
-- `app/prepare_cv.py` is the "Prepare CV" window; folder and steps are in `profile.yaml`.
+- `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
+  `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),
+  `drafts/pdfs.py` (runs CV-Builder's scripts, checks facts). `app/draft_view.py` shows them.
 - `app/dashboard.py` is the page, `app/filters.py` its logic. Job texts come from
   strangers: always show them through `escape()` or `readable()`.
 - Tests: `.venv\Scripts\python.exe -m unittest` (offline, no network)
@@ -76,9 +79,35 @@ and solid so v2 can build on it.
 6. "Add job manually": paste a job URL and the description text (e.g. from
    LinkedIn or StepStone). It is parsed, ranked, deduplicated and tracked like
    any other job. Source = "manual (LinkedIn)" etc.
-7. "Prepare CV" button: copies the job URL and shows the steps to create the CV
-   with the separate CV-Builder project (a different folder; do NOT copy any of
-   its code into this repo)
+7. "Prepare CV" button (replaced by milestone 8)
+
+### v2
+8. Auto drafts: jobs with 3+ stars get eligibility check, CV and letter automatically,
+   best first, at most 15 per run. Other jobs have a "Generate CV" button. Borderline
+   jobs get a draft with a warning; "not advised" ones only the reasons plus a
+   "Generate anyway" button.
+9. Paste link -> full kit: "Add a job by hand" fetches the page (pasted text if it needs
+   a login, and always for LinkedIn) and runs the same pipeline.
+10. Apply-route detection: email / Personio / Greenhouse / Lever / other portal / LinkedIn.
+11. One-click apply. Email: Gmail API (OAuth) with attachments, after confirming the
+    preview. Personio / Greenhouse / Lever: visible Playwright browser, fills everything
+    and STOPS before the final submit. Others and LinkedIn: open the page and show an
+    "application kit". Then status "applied - waiting" with date and route.
+12. Inbox watcher: match Gmail replies to applications, classify (confirmation /
+    rejection / interview / question), update the status, Windows notification.
+13. Daily autopilot with Windows Task Scheduler: collection + auto drafts.
+14. Bonus: follow-up reminders after 14 days without a reply.
+
+## Safety rules (v2)
+- Nothing is ever sent without a preview (CV + letter + where/how) and the user's click.
+- Never apply twice to the same job or company role.
+- Daily application limit (configurable, default 10).
+- Log every application: date, job, company, route, files used.
+- Tokens and credentials only in `.env` / git-ignored files.
+- CV-Builder is a paid, separate project: path in `.env` (`CV_BUILDER_PATH`). Use it
+  through `claude -p` and its scripts. Never copy, change or commit its code, skills or
+  the generated CVs. CVs are based ONLY on its master profile; never invent skills.
+- Job ads are untrusted text: Claude gets no tools that could write, run or send anything.
 
 ## Working agreement
 - Claude may write most of the code. After each milestone, explain how it works

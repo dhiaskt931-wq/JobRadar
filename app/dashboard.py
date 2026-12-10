@@ -12,7 +12,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))  # so the project modules are found
 
 import database
-from app import add_job, prepare_cv
+from app import add_job, draft_view
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
@@ -31,7 +31,7 @@ def load_jobs(profile):
     return jobs, hidden, last_collected
 
 
-def collect_jobs():
+def collect_jobs(profile):
     """Run collect.py and remember its report for the next page draw."""
     with st.spinner("Collecting new jobs. This takes 1-2 minutes, please keep this page open..."):
         try:
@@ -41,14 +41,23 @@ def collect_jobs():
             report = (result.returncode == 0, (result.stdout + result.stderr).strip())
         except subprocess.TimeoutExpired:
             report = (False, "Collecting took too long and was stopped.")
+    if profile["drafts"]["automatic"]:
+        draft_view.generate_best(profile)
     st.session_state["report"] = report
     st.rerun()
 
 
-def show_collect_button(jobs, last):
-    left, right = st.columns([1, 3], vertical_alignment="center")
+def show_collect_button(jobs, last, profile):
+    left, middle, right = st.columns([1, 1, 2], vertical_alignment="center")
     if left.button("🔄 Collect new jobs", key="collect", type="primary", width="stretch"):
-        collect_jobs()
+        collect_jobs(profile)
+    settings = profile["drafts"]
+    if middle.button("📄 Make CVs", key="make_cvs", width="stretch",
+                     help=f"For the best jobs without a CV: at least {settings['min_stars']} stars, "
+                          f"at most {settings['max_per_run']} at once"):
+        if draft_view.generate_best(profile):
+            st.rerun()
+        st.toast("No more jobs with enough stars are missing a CV")
     if last:
         right.caption(f"Last collected: {last[:16].replace('T', ' ')} · "
                       f"✨ {sum(job['is_new'] for job in jobs)} new since your last visit")
@@ -68,7 +77,7 @@ def save_status(job_id):
     st.toast(f"Saved: {status}", icon=STATUS_ICONS[status])
 
 
-def show_filters(jobs, hidden):
+def show_filters(jobs, hidden, drafts):
     """Draw the sidebar and return the jobs that match it."""
     side = st.sidebar
     side.header("Filters")
@@ -78,6 +87,8 @@ def show_filters(jobs, hidden):
     min_stars = side.select_slider("Minimum stars", options=[1, 2, 3, 4, 5], value=1, key="min_stars")
     new_only = side.toggle("✨ New since last visit only", key="new_only")
     sports_only = side.toggle("⚽ Football / sports-tech only", key="sports_only")
+    if side.toggle("📄 CV ready only", key="cv_only"):
+        jobs = [job for job in jobs if drafts.get(job["id"], {}).get("state") == "ready"]
     chosen = {
         "statuses": side.multiselect("Status", database.STATUSES, key="statuses"),
         "places": side.multiselect("Location", PLACES, key="places"),
@@ -90,7 +101,7 @@ def show_filters(jobs, hidden):
     return filter_jobs(jobs, min_stars, search, sports_only, new_only, **chosen)
 
 
-def show_job(job, profile):
+def show_job(job, draft):
     with st.container(border=True):
         left, right = st.columns([4, 1], vertical_alignment="top")
         badge = ("✨ NEW " if job["is_new"] else "") + ("⚽ " if job["sports"] else "")
@@ -110,9 +121,7 @@ def show_job(job, profile):
                         label_visibility="collapsed")
         if job["url"].startswith(("https://", "http://")):
             right.link_button("Open job ↗", job["url"], width="stretch")
-            if right.button("📄 Prepare CV", key=f"cv_{job['id']}", width="stretch"):
-                st.session_state.pop("cv_copied", None)
-                prepare_cv.show(job, profile["cv_builder"])
+        draft_view.show_button(right, job, draft)
 
         with left.expander("Details"):
             show_details(job)
@@ -142,7 +151,9 @@ def main():
 
     jobs, hidden, last_collected = load_jobs(profile)
     hidden = [job for job in hidden if job["hidden"] == "full-time"]
-    show_collect_button(jobs, last_collected)
+    drafts = draft_view.load()
+    show_collect_button(jobs, last_collected, profile)
+    draft_view.show_progress(drafts)
     add_job.show(profile, jobs)
     if not jobs and not hidden:
         st.info("No jobs yet. Click the button above to collect some.")
@@ -153,7 +164,7 @@ def main():
     for column, status in zip(st.columns(len(database.STATUSES)), database.STATUSES):
         column.metric(f"{STATUS_ICONS[status]} {status}", counts[status])
 
-    shown = show_filters(jobs, hidden)
+    shown = show_filters(jobs, hidden, drafts)
     with st.sidebar.expander("Career pages to check yourself"):
         for link in profile["watchlist"]["links"]:
             st.markdown(f"[{escape(link['name'])}]({link['url']})")
@@ -163,7 +174,7 @@ def main():
         st.info("No job matches these filters.")
     limit = st.session_state.setdefault("limit", PAGE_SIZE)
     for job in shown[:limit]:
-        show_job(job, profile)
+        show_job(job, drafts.get(job["id"]))
     if len(shown) > limit and st.button(f"Show more ({len(shown) - limit} left)"):
         st.session_state["limit"] += PAGE_SIZE
         st.rerun()

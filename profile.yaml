@@ -141,11 +141,9 @@ field_keywords:
   DevOps: [devops, cloud, kubernetes, docker, aws, azure, linux, site reliability, platform engineer, SRE]
   IT: [IT, ICT, cyber, security engineer, informationssicherheit, ISMS, systemadmin, netzwerkadmin, helpdesk, SAP, digitalisierung]
 
-# The "Prepare CV" button shows this folder and these steps. CV-Builder is a separate project.
-cv_builder:
-  folder: 'C:\path\to\cv-builder'
-  steps:
-    - "Type: **Check this job and write a CV if it fits.** Then paste with `Ctrl + V` and press Enter."
-    - "Read the assessment and answer its questions. It only creates a CV if the job fits."
-    - "Open the PDF in the `output` folder, under the company's name, and check every line."
-    - "Apply on the job page, then set the job's status to **applied** here."
+# CVs and cover letters, made by the separate CV-Builder project (its folder is in .env)
+drafts:
+  automatic: false     # true = make drafts after "Collect new jobs"
+  min_stars: 3         # only jobs with at least this many stars; others have a button
+  max_per_run: 15      # protects my Claude usage limits; the rest waits for the next run
+  model: sonnet        # sonnet uses less of my limits than opus

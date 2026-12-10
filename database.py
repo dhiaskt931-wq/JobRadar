@@ -9,6 +9,8 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from drafts import store
+
 DB_PATH = Path(__file__).parent / "data" / "jobs.db"
 
 SCHEMA = """
@@ -49,9 +51,10 @@ GENERIC_WORDS = {"werkstudent", "working", "student", "praktikum", "praktikant",
 def connect(path=DB_PATH):
     if path != ":memory:":
         Path(path).parent.mkdir(exist_ok=True)
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, timeout=30)  # the dashboard and make_drafts.py share the file
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    store.prepare(db)
     if "sports" not in [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]:
         db.execute("ALTER TABLE jobs ADD COLUMN sports INTEGER NOT NULL DEFAULT 0")  # older database
     return db

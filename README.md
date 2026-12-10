@@ -46,11 +46,20 @@ For LinkedIn, StepStone or any other site: open "Add a job by hand", paste the
 link and the ad text, check what JobRadar understood, and save. JobRadar never
 opens the link itself. Adding the same link again corrects the job.
 
-### Prepare a CV
+### CVs and cover letters
 
-"Prepare CV" copies the job link and shows the steps for CV-Builder, a separate
-project. For LinkedIn jobs, use "Copy link + job text" instead. The folder and
-the steps are under `cv_builder` in `profile.yaml`.
+JobRadar uses a separate CV-Builder project (not part of this repository) and
+Claude Code to write a CV and a cover letter for a job. One-time setup: copy
+`.env.example` to `.env` and enter the CV-Builder folder.
+
+- "Generate CV" makes both for one job. "Make CVs" does it for the best jobs.
+- "CV ready" opens the preview, the downloads and the assessment. ⚠ means: look closely.
+- `drafts` in `profile.yaml` sets the minimum stars, the limit per run and whether
+  drafts start automatically after collecting.
+- It uses your normal Claude login, so it counts towards your usage limits.
+
+The files are in `data/applications/`, and `data/drafts.log` shows what happened.
+Nothing is ever sent.
 
 ## Ranking
 
@@ -95,3 +104,13 @@ Every job also shows a short reason. Skills, German limits and other rules are i
 - [x] 5. Dashboard
 - [x] 6. Add job manually
 - [x] 7. Prepare CV button
+
+### v2
+
+- [x] 8. Automatic CV and cover letter drafts
+- [ ] 9. Paste a link and get the full kit
+- [ ] 10. Detect how to apply
+- [ ] 11. One-click apply, always with a preview first
+- [ ] 12. Inbox watcher and notifications
+- [ ] 13. Daily autopilot
+- [ ] 14. Follow-up reminders

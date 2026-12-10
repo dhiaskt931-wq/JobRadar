@@ -7,14 +7,16 @@ from datetime import date
 from pathlib import Path
 
 import yaml
+from dotenv import dotenv_values
 
 PROFILE_PATH = Path(__file__).parent / "profile.yaml"
 WATCHLIST_PATH = Path(__file__).parent / "watchlist.yaml"
+ENV_PATH = Path(__file__).parent / ".env"
 SECTIONS = [
     "student", "skills", "fields", "low_priority_roles", "languages",
     "availability", "job_types", "pflichtpraktikum", "pay", "location",
     "football", "stars", "exclusions", "field_keywords",
-    "skill_aliases", "off_topic_words", "german_max_stars", "cv_builder",
+    "skill_aliases", "off_topic_words", "german_max_stars", "drafts",
 ]
 SKILL_LEVELS = ["strong", "good", "basic"]
 
@@ -59,10 +61,14 @@ def load_profile(path=PROFILE_PATH):
                          "'field_keywords'. To add a search word, put it inside the [...] "
                          "of a field under 'field_keywords' only.")
 
-    cv_builder = profile["cv_builder"]
-    if not (isinstance(cv_builder, dict) and isinstance(cv_builder.get("folder"), str)
-            and isinstance(cv_builder.get("steps"), list)):
-        raise ValueError("cv_builder needs a 'folder' and a list of 'steps'")
+    drafts = profile["drafts"]
+    if not isinstance(drafts.get("automatic"), bool):
+        raise ValueError("drafts: automatic must be true or false")
+    if drafts.get("min_stars") not in (1, 2, 3, 4, 5):
+        raise ValueError("drafts: min_stars must be a number from 1 to 5")
+    if not isinstance(drafts.get("max_per_run"), int) or drafts["max_per_run"] < 0:
+        raise ValueError("drafts: max_per_run must be a whole number, 0 or more")
+    drafts.setdefault("model", "")
 
     return profile
 
@@ -80,6 +86,14 @@ def load_watchlist(path=WATCHLIST_PATH):
     except (KeyError, TypeError) as error:
         raise ValueError(f"watchlist.yaml: an entry is incomplete ({error})") from error
     return watchlist
+
+
+def cv_builder_path(path=ENV_PATH):
+    """Return the CV-Builder folder from .env."""
+    folder = dotenv_values(path).get("CV_BUILDER_PATH") or ""
+    if not folder or not (Path(folder) / "cv_builder.py").is_file():
+        raise ValueError("CV_BUILDER_PATH in .env must be the folder that contains cv_builder.py")
+    return Path(folder)
 
 
 def print_summary(profile):
