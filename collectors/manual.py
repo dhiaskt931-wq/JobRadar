@@ -1,7 +1,6 @@
-"""Jobs added by hand: read a pasted ad and turn it into a Job.
+"""Jobs added by hand: turn a pasted ad, or a page read by page.py, into a Job.
 
-Nothing is downloaded here. LinkedIn forbids scraping, so only the text that the
-user pastes is used. The guesses are shown in a form and can be corrected.
+Guesses from pasted text are shown in a form and can be corrected.
 """
 import re
 from datetime import date
@@ -59,6 +58,22 @@ def read_ad(url, text, profile):
         "job_type": detect_job_type(title) or "other",
         "field": _field(title, company, text, profile),
         "working_time": _working_time(head),
+    }
+
+
+def values_from_page(url, page, profile):
+    """The form fields for a page: what the page states, and guesses for the rest."""
+    title, company = page["title"], page["company"]
+    text = "\n".join([title, company, page["location"], "", page["description"]])
+    guess = read_ad(url, text, profile)
+    title, company = title or guess["title"], company or guess["company"]
+    return {
+        **guess, "title": title, "company": company,
+        "location": page["location"] or guess["location"],
+        "work_mode": page["work_mode"] or guess["work_mode"],
+        "working_time": page["working_time"] or guess["working_time"],
+        "job_type": detect_job_type(title) or "other",
+        "field": _field(title, company, text, profile),
     }
 
 

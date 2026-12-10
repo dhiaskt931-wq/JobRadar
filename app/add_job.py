@@ -1,11 +1,16 @@
-"""The "Add a job by hand" form: paste, check what was understood, save."""
+"""The "Add a job by hand" form: paste a link, save the job, make the CV and letter.
+
+If the page states everything clearly, one click is enough. Otherwise the user
+checks the fields first, so that no CV is made from wrong data.
+"""
 from contextlib import closing
 
 import streamlit as st
 
 import database
+from app import draft_view
 from app.filters import escape
-from collectors import manual
+from collectors import manual, page
 
 WORK_MODES = ["on-site", "hybrid", "remote", "unknown"]
 WORKING_TIMES = ["", "part-time", "full-time", "part-time/full-time"]
@@ -27,31 +32,50 @@ def show(profile, jobs):
             _paste_step(profile)
 
 
-def _show_result(job_id, result, jobs):
+def _show_result(job_id, result, making_cv, expired, jobs):
     job = next((job for job in jobs if job["id"] == job_id), None)
     text = MESSAGES[result]
     if job:
         text += f": {'★' * job['stars']} {escape(job['title'])}  \n{escape(job['reason'])}"
+    if making_cv:
+        text += "  \n📄 The CV and the letter are being made. This takes about a minute."
     st.success(text)
+    if expired:
+        st.warning("The page says that the application deadline is over. Please check it.")
 
 
 def _paste_step(profile):
     with st.form("paste"):
-        url = st.text_input("Link to the job", placeholder="https://www.linkedin.com/jobs/view/...")
-        text = st.text_area("Job text", height=220,
+        url = st.text_input("Link to the job", placeholder="https://...")
+        text = st.text_area("Job text (needed for LinkedIn and pages with a login)", height=160,
                             placeholder="Copy everything from the job title to the end of the ad")
-        st.caption("JobRadar only reads this text. It never opens the link.")
-        if not st.form_submit_button("Read the ad", type="primary"):
+        make_cv = st.checkbox("Make the CV and the letter", value=True)
+        st.caption("Without a text, JobRadar opens the link once and reads the page. It never opens LinkedIn.")
+        if not st.form_submit_button("Add job", type="primary"):
             return
     try:
         url = manual.clean_url(url)
     except ValueError as error:
         st.error(str(error))
         return
-    if len(text.strip()) < 50:
-        st.error("Please paste the whole job text. The ranking needs it.")
-        return
-    st.session_state["draft"] = {"url": url, "text": text, "guess": manual.read_ad(url, text, profile)}
+    draft = {"url": url, "make_cv": make_cv, "expired": False}
+    if text.strip():
+        if len(text.strip()) < 50:
+            st.error("Please paste the whole job text. The ranking needs it.")
+            return
+        draft.update(text=text, guess=manual.read_ad(url, text, profile))
+    else:
+        try:
+            with st.spinner("Reading the page..."):
+                found = page.read_page(url)
+        except page.PageError as error:
+            st.error(str(error))
+            return
+        draft.update(text=found["description"], guess=manual.values_from_page(url, found, profile),
+                     expired=found["expired"])
+        if found["complete"]:
+            _save(profile, draft, draft["guess"], "interested")
+    st.session_state["draft"] = draft
     st.rerun()
 
 
@@ -85,6 +109,11 @@ def _check_step(profile):
         st.error("Please fill in the job title and the company.")
         return
 
+    _save(profile, draft, values, status)
+
+
+def _save(profile, draft, values, status):
+    """Store the job, start the CV if wanted, and draw the page again."""
     job = manual.build_job(draft["url"], draft["text"], values, profile)
     with closing(database.connect()) as db:
         job_id, result = database.add_manual_job(db, job)
@@ -92,6 +121,15 @@ def _check_step(profile):
         if current == "new":  # never overwrite progress, e.g. "applied"
             database.set_status(db, job_id, status)
             st.session_state.pop(f"status_{job_id}", None)  # redraw the job with its new status
-    del st.session_state["draft"]
-    st.session_state["added"] = (job_id, result)
+    making_cv = draft["make_cv"] and current in ("new", "interested") and _needs_cv(job_id, result)
+    if making_cv:
+        draft_view.generate(job_id)
+    st.session_state.pop("draft", None)
+    st.session_state["added"] = (job_id, result, making_cv, draft["expired"])
     st.rerun()
+
+
+def _needs_cv(job_id, result):
+    """True if there is no CV yet, or if the job was corrected. A finished CV is not made twice."""
+    draft = draft_view.load().get(job_id)
+    return not draft or draft["state"] == "failed" or (result == "updated" and draft["state"] != "running")

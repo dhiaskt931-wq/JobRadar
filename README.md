@@ -42,9 +42,11 @@ everything found since your last visit. Stop it with `Ctrl + C` in the terminal.
 
 ### Add a job by hand
 
-For LinkedIn, StepStone or any other site: open "Add a job by hand", paste the
-link and the ad text, check what JobRadar understood, and save. JobRadar never
-opens the link itself. Adding the same link again corrects the job.
+Open "Add a job by hand", paste the link and click "Add job". JobRadar reads the
+page, saves the job and makes the CV and the letter. If the page is unclear, you
+check the fields first. LinkedIn is never opened, and some sites (such as
+StepStone) refuse programs: paste the ad text there as well. Adding the same link
+again corrects the job.
 
 ### CVs and cover letters
 
@@ -108,7 +110,7 @@ Every job also shows a short reason. Skills, German limits and other rules are i
 ### v2
 
 - [x] 8. Automatic CV and cover letter drafts
-- [ ] 9. Paste a link and get the full kit
+- [x] 9. Paste a link and get the full kit
 - [ ] 10. Detect how to apply
 - [ ] 11. One-click apply, always with a preview first
 - [ ] 12. Inbox watcher and notifications

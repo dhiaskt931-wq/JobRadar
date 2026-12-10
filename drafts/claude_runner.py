@@ -50,6 +50,9 @@ cv-design, resume-tailor, cover-letter-generator. These points are different tod
   but never copy such notes: no commit counts and no remarks about what was confirmed or not. If the job asks for something
   that is missing there, do not mention it anywhere in the CV, not even as an interest. The letter may honestly
   say that it is new to the candidate. Before you answer, check every sentence against the master profile.
+- Skills marked "listed skill" in the master profile have no project or experience behind them. Name them only
+  in the skills section. Never write that the candidate used them or has experience with them, also not in the
+  letter: "SQL is one of my basic skills" is fine, "project experience with SQL" is false.
 - You know only the ad below. Do not claim any other knowledge about the company.
 - Language: write CV and letter in the language of the ad (de or en). Use it for dates and headings too.
 - Plain text only: no HTML, no Markdown. No em dashes.

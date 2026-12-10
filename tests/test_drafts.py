@@ -36,6 +36,13 @@ class Facts(unittest.TestCase):
         self.assertIn("java, miro-board", found[0])
         self.assertEqual(pdfs.check_facts(cv(summary="JavaScript"), PROFILE, self.AD), [])
 
+    def test_listed_skills_are_not_experience(self):
+        profile = PROFILE + "\n- **SQL**: listed skill\n- **C**: listed skill"
+        good = cv(summary="Student with C1 German", skills=[{"label": "x", "value": "SQL, C (Grundkenntnisse)"}])
+        self.assertEqual(pdfs.check_facts(good, profile, "SQL, C, Grundkenntnisse"), [])
+        bad = cv(experience=[{"bullets": ["Project experience with SQL"]}])
+        self.assertIn("SQL: your master profile", pdfs.check_facts(bad, profile, self.AD)[0])
+
     def test_wrong_contact(self):
         contact = {"location": "Berlin", "email": "other@example.com", "phone": "0999 111"}
         self.assertEqual(len(pdfs.check_facts(cv(contact=contact), PROFILE, self.AD)), 2)

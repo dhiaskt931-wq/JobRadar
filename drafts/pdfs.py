@@ -15,6 +15,8 @@ tensorflow pytorch scikit-learn keras numpy opencv langchain supabase firebase g
 stm32 esp32 can-bus selenium playwright cypress jira confluence scrum figma wordpress shopify""".split()
 TECHNOLOGIES = [word for word in TECHNOLOGIES if word not in ("power", "bi")] + ["power bi"]
 
+LEVELS = {"grundkenntnisse", "grundlagen", "kenntnisse", "basics", "basic", "gut", "good", "sehr gut", "erfahrung"}
+
 
 def folder_name(job):
     """Every job gets its own folder, also when a company has several jobs."""
@@ -60,10 +62,18 @@ def check_facts(cv, profile_text, ad_text):
         for item in re.split(r"[,;·()]", skill["value"]):
             item = item.strip()
             word = item.lower().replace("-", " ")
-            if word and _contains(plain_ad, word) and word.rstrip("s") not in plain_profile:
+            if word and word not in LEVELS and _contains(plain_ad, word) and word.rstrip("s") not in plain_profile:
                 found.append(item.lower())
     if found:
         warnings.append("Not found in your master profile, please check: " + ", ".join(dict.fromkeys(found)))
+
+    # Skills without any project in the profile: the CV must not claim experience with them
+    claims = " ".join([cv["summary"], *(bullet for job in cv.get("experience", []) for bullet in job["bullets"])])
+    listed = re.findall(r"^- \*\*(.+?)\*\*: listed skill", profile_text, re.MULTILINE)
+    claimed = [skill for skill in listed if _contains(claims.lower(), skill.lower())]
+    if claimed:
+        warnings.append(f"{', '.join(claimed)}: your master profile names no project for this. "
+                        "Check that the CV does not claim experience with it")
     return warnings
 
 

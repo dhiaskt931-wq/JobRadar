@@ -57,7 +57,8 @@ clicks Apply; replies update the status. Keep it simple and solid.
 - `collect.py` runs the collectors; `database.py` stores and deduplicates jobs
 - `ranking/facts.py` reads facts from the ad text; `ranking/ranker.py` gives stars and
   a reason. Ranks are calculated when jobs are shown, never stored.
-- `collectors/manual.py` reads ads pasted by the user (no downloads);
+- `collectors/page.py` reads one pasted link (robots.txt respected, LinkedIn never opened);
+  `collectors/manual.py` reads pasted ad text;
   `app/add_job.py` is its form. Jobs added by hand are never hidden.
 - `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
   `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),

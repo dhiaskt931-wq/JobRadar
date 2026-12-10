@@ -10,6 +10,7 @@ from streamlit.testing.v1 import AppTest
 import database
 from app.filters import escape, filter_jobs, readable
 from collectors.common import Job
+from collectors.page import PageError
 from drafts import store
 
 DASHBOARD = str(Path(__file__).parent.parent / "app" / "dashboard.py")
@@ -156,22 +157,67 @@ class Page(unittest.TestCase):
         self.assertFalse(page.exception)
         self.assertIn("file is missing", page.warning[0].value)
 
-    def test_add_job_by_hand(self):
+    def field(self, page, label):
+        return next(field for field in page.text_input if field.label == label)
+
+    def test_add_job_from_text(self):
         page = self.open()
-        self.click(page, "Read the ad")
+        self.click(page, "Add job")
         self.assertIn("https://", page.error[0].value)
 
-        page.text_input[0].input("https://www.linkedin.com/jobs/view/77?trk=x")
+        self.field(page, "Link to the job").input("https://www.linkedin.com/jobs/view/77?trk=x")
         page.text_area[0].input("Werkstudent Python Backend\nBerlin\nYou work with Python, SQL and Git in our team.")
-        self.click(page, "Read the ad")
+        self.click(page, "Add job")
         self.click(page, "Save job")
         self.assertIn("company", page.error[0].value)
 
-        next(field for field in page.text_input if field.label == "Company *").input("Example Labs")
-        self.click(page, "Save job")
+        self.field(page, "Company *").input("Example Labs")
+        with patch("make_drafts.start_in_background") as start:
+            self.click(page, "Save job")
+        start.assert_called_once()
         self.assertIn("Added: ★★★★", page.success[0].value)
         self.assertEqual(self.status(), "interested")
         self.assertEqual(page.selectbox(key="status_1").value, "interested")
+
+    FOUND = {"title": "Werkstudent Python", "company": "Example Labs", "location": "Berlin", "work_mode": "",
+             "working_time": "", "description": "Python, SQL and Git. " * 20, "complete": True, "expired": False}
+
+    def add_link(self, found, make_cv=True):
+        page = self.open()
+        self.field(page, "Link to the job").input("https://jobs.example.com/1")
+        next(box for box in page.checkbox if box.label == "Make the CV and the letter").set_value(make_cv)
+        with patch("collectors.page.read_page", **found), patch("make_drafts.start_in_background") as start:
+            self.click(page, "Add job")
+        return page, start
+
+    def test_link_is_enough(self):
+        page, start = self.add_link({"return_value": self.FOUND})
+        self.assertIn("are being made", page.success[0].value)
+        self.assertEqual(self.status(), "interested")
+        start.assert_called_once()
+
+        db = database.connect()
+        store.update(db, 1, state="ready", verdict="GREENLIT", match_percent=90)
+        database.set_status(db, 1, "applied")
+        db.close()
+        page, start = self.add_link({"return_value": self.FOUND})  # the same link again
+        start.assert_not_called()
+        self.assertEqual(self.status(), "applied")
+
+    def test_link_without_cv_and_expired_job(self):
+        page, start = self.add_link({"return_value": {**self.FOUND, "expired": True}}, make_cv=False)
+        start.assert_not_called()
+        self.assertIn("deadline", page.warning[0].value)
+
+    def test_unclear_page_is_checked_first(self):
+        page, start = self.add_link({"return_value": {**self.FOUND, "complete": False}})
+        start.assert_not_called()
+        self.assertEqual(self.field(page, "Company *").value, "Example Labs")
+
+    def test_unreadable_page(self):
+        page, start = self.add_link({"side_effect": PageError("Please paste the job text as well.")})
+        start.assert_not_called()
+        self.assertIn("paste", page.error[0].value)
 
     def test_status_filter_and_show_more(self):
         for number in range(30):
