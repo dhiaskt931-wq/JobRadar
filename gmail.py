@@ -1,8 +1,9 @@
-"""Send applications from the user's own Gmail account (Gmail API, login with OAuth).
+"""Send applications from the user's own Gmail account and read replies (Gmail API, OAuth).
 
 The Google login file and the token are kept in data/gmail/, which git ignores. JobRadar
-asks only for permission to send and to see the account's address. It cannot read emails.
+may send and read emails. It cannot change or delete any. inbox.py decides what is read.
 """
+import base64
 import json
 import re
 from contextlib import closing
@@ -21,7 +22,9 @@ from drafts import store
 FOLDER = Path(__file__).parent / "data" / "gmail"
 CLIENT, TOKEN = FOLDER / "client.json", FOLDER / "token.json"
 SEND = "https://www.googleapis.com/auth/gmail.send"
-SCOPES = ["openid", "https://www.googleapis.com/auth/userinfo.email", SEND]
+READ = "https://www.googleapis.com/auth/gmail.readonly"
+SCOPES = ["openid", "https://www.googleapis.com/auth/userinfo.email", SEND, READ]
+MESSAGES = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
 SEND_URL = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media"
 ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 
@@ -59,8 +62,8 @@ def connect(expected, wait=240):
         login = flow.run_local_server(port=0, timeout_seconds=wait, login_hint=expected, prompt="consent",
                                       authorization_prompt_message="",
                                       success_message="Gmail is connected. You can close this tab and go back to JobRadar.")
-        if SEND not in (login.granted_scopes or login.scopes or []):
-            raise GmailError("The permission to send emails is missing. Please try again and tick that box.")
+        if not {SEND, READ} <= set(login.granted_scopes or login.scopes or []):
+            raise GmailError("A permission is missing. Please try again and tick all boxes.")
         answer = requests.get("https://openidconnect.googleapis.com/v1/userinfo", timeout=20,
                               headers={"Authorization": f"Bearer {login.token}"})
         answer.raise_for_status()
@@ -83,6 +86,14 @@ def connected():
         return json.loads(TOKEN.read_text(encoding="utf-8"))["address"]
     except (OSError, ValueError, KeyError):
         return ""
+
+
+def can_read():
+    """False if Gmail was connected before JobRadar could read replies."""
+    try:
+        return READ in json.loads(TOKEN.read_text(encoding="utf-8"))["login"]["scopes"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def _access():
@@ -186,3 +197,35 @@ def send_application(job_id, to, subject, text):
             applications.remove(db, job_id)
             database.set_status(db, job_id, job["status"])
             raise
+
+
+# ---------------------------------------------------------------- reading
+
+class Mailbox:
+    """Read-only access for one check."""
+
+    def __init__(self):
+        self.headers = {"Authorization": f"Bearer {_access()}"}
+
+    def search(self, query, limit=200):
+        """[{"id": ..., "threadId": ...}] of the newest emails that match a Gmail search."""
+        found, page = [], None
+        while len(found) < limit:
+            data = self._get(MESSAGES, {"q": query, "maxResults": 100, **({"pageToken": page} if page else {})})
+            found += data.get("messages", [])
+            page = data.get("nextPageToken")
+            if not page:
+                break
+        return found[:limit]
+
+    def read(self, message_id):
+        return base64.urlsafe_b64decode(self._get(f"{MESSAGES}/{message_id}", {"format": "raw"})["raw"])
+
+    def _get(self, url, parameters):
+        try:
+            answer = requests.get(url, params=parameters, headers=self.headers, timeout=30)
+        except requests.RequestException as error:
+            raise GmailError("Gmail cannot be reached. Please check your internet connection.") from error
+        if answer.status_code != 200:
+            raise GmailError(f"Gmail refused to read the emails (error {answer.status_code}).")
+        return answer.json()

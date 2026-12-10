@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import applications
+import inbox
 from drafts import store
 
 DB_PATH = Path(__file__).parent / "data" / "jobs.db"
@@ -62,6 +63,7 @@ def connect(path=DB_PATH):
     db.executescript(SCHEMA)
     store.prepare(db)
     db.executescript(applications.SCHEMA)
+    db.executescript(inbox.SCHEMA)
     if "sports" not in [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]:
         db.execute("ALTER TABLE jobs ADD COLUMN sports INTEGER NOT NULL DEFAULT 0")  # older database
     return db

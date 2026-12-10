@@ -98,19 +98,26 @@ def build_prompt(job, today, anyway=False):
 
 
 def ask(job, folder, model, today, anyway=False):
-    """Return (answer, usage). Raises ClaudeError or ClaudeUnavailable."""
+    """Check one job. Returns (answer, usage). Raises ClaudeError or ClaudeUnavailable."""
+    return run(build_prompt(job, today, anyway), SCHEMA, folder, model, TOOLS)
+
+
+def run(prompt, schema, folder, model="", tools=""):
+    """Run Claude Code once with only the given tools. Returns (answer, usage)."""
     program = shutil.which("claude")
     if not program:
         raise ClaudeUnavailable("Claude Code was not found on this computer.")
-    command = [program, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
-               "--tools", TOOLS, "--allowedTools", TOOLS, "--permission-prompts", "none",
+    command = [program, "-p", "--output-format", "json", "--json-schema", json.dumps(schema),
+               "--tools", tools, "--permission-prompts", "none",
                "--setting-sources", "project", "--strict-mcp-config", "--no-session-persistence"]
+    if tools:
+        command += ["--allowedTools", tools]
     if model:
         command += ["--model", model]
     # Without an API key, Claude Code uses the normal login instead of paid API access
     env = {name: value for name, value in os.environ.items() if name != "ANTHROPIC_API_KEY"}
     try:
-        done = subprocess.run(command, input=build_prompt(job, today, anyway), cwd=folder, env=env, timeout=TIMEOUT,
+        done = subprocess.run(command, input=prompt, cwd=folder, env=env, timeout=TIMEOUT,
                               capture_output=True, encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired as error:
         raise ClaudeError("Claude took too long.") from error

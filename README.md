@@ -85,7 +85,7 @@ It stops you from applying twice for the same role and at `daily_limit` in `prof
 
 ### Connect Gmail (once)
 
-Needed only to send applications by email. Use the Google account from your CV.
+Needed to send applications by email and to find replies. Use the Google account from your CV.
 
 1. Create a project named `JobRadar`: https://console.cloud.google.com/projectcreate
 2. Enable the Gmail API: https://console.cloud.google.com/apis/library/gmail.googleapis.com
@@ -96,8 +96,16 @@ Needed only to send applications by email. Use the Google account from your CV.
 5. In the dashboard open "Gmail: not connected", add the file and click "Connect Gmail".
 
 Try "Send a test to myself" first. The login file and token stay in `data/gmail/` (private).
-JobRadar may only send emails, not read them, and sends only after you tick the check box and
-click "Send application". Remove the access any time: https://myaccount.google.com/connections
+JobRadar may send and read emails, but not change or delete them. It sends only after you tick the
+check box and click "Send application". Remove the access any time: https://myaccount.google.com/connections
+
+### Replies
+
+While the dashboard is open, JobRadar checks Gmail every 10 minutes for emails that mention a company
+you applied to. Claude sorts them (confirmation, rejection, interview, question), so the subject and
+text of these emails go to Claude; the rest of your inbox is not read. A clear rejection or invitation
+updates the status, and Windows shows a notification. If JobRadar is not sure, it asks you. Wrong?
+Choose the right kind under "Replies" and click "Save". Please check your spam folder yourself.
 
 ## Ranking
 

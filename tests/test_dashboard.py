@@ -10,6 +10,7 @@ from streamlit.testing.v1 import AppTest
 import applications
 import database
 import gmail
+import inbox
 from app import apply_view
 from app.filters import escape, filter_jobs, readable
 from collectors.common import Job
@@ -251,6 +252,36 @@ class Page(unittest.TestCase):
             self.assertFalse(page.exception)
         self.assertEqual((send.call_count, send.call_args.args[:2]), (1, (1, "jobs@firm.de")))
         self.assertIn("was sent", page.success[0].value)
+
+    def test_replies(self):
+        self.ready(1)
+        db = database.connect()
+        applications.record(db, dict(db.execute("SELECT * FROM jobs WHERE id = 1").fetchone()), None)
+        mail = {"message_id": "m1", "thread_id": "t1", "sender": "HR", "address": "hr@firm.de", "subject": "Hello",
+                "text": "![x](http://evil.com)", "received_at": "2027-01-02T10:00:00"}
+
+        db.close()
+
+        def check():
+            db = database.connect()
+            inbox._store(db, mail, 1, "interview", True)
+            database.save_setting(db, "inbox_checked", datetime.now().isoformat())
+            db.commit()
+            db.close()
+            return [{**mail, "job_id": 1, "kind": "interview", "company": "Firm"}]
+
+        with patch("gmail.can_read", return_value=True), patch("gmail.connected", return_value="sam@example.com"), \
+                patch("inbox.check", side_effect=check) as checked, patch("inbox.notify") as notify:
+            page = self.open()
+            self.assertFalse(page.exception)
+            self.assertEqual((checked.call_count, notify.call_count), (1, 1))
+            self.assertEqual(page.selectbox(key="status_1").value, "interview")
+            self.assertIn("evil.com", page.text[0].value)  # plain text, not a picture or link
+            page.selectbox(key="kind_m1").select("rejection").run()
+            page.button(key="correct_m1").click().run()
+            self.assertFalse(page.exception)
+            self.assertEqual(self.status(), "rejected")
+            self.assertEqual(checked.call_count, 1)
 
     def test_daily_limit(self):
         self.ready(1)

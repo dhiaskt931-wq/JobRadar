@@ -70,10 +70,14 @@ clicks Apply; replies update the status. Keep it simple and solid.
   its own process. It must never click, press keys or submit (a test checks this), only works on the
   real domains (`supported`), and leaves personal or unclear questions to the user. Never test it by
   typing into a real company's form.
-- `gmail.py` sends applications by email (OAuth client type "Personal", scope `gmail.send` only;
-  milestone 12 needs `gmail.readonly` too, so the user must connect again). The log entry is written
-  BEFORE sending and removed only if the email was certainly not sent. No automatic retries.
-  Tests must replace `requests.post`; only the user sends real emails.
+- `gmail.py` sends applications by email and reads replies (OAuth client type "Personal", scopes
+  `gmail.send` + `gmail.readonly`). The log entry is written BEFORE sending and removed only if the
+  email was certainly not sent. No automatic retries. Tests must replace `requests.post`; only the
+  user sends real emails.
+- `inbox.py` finds replies (table `replies`): searches only for companies in the application log,
+  Claude (haiku, no tools) sorts them; the user agreed to this. Fixed word rules were tried and were
+  wrong too often. The status changes only if the match is certain. Never print the user's emails.
+  `app/inbox_view.py` shows them and checks every 10 minutes while the dashboard is open.
 - `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
   `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),
   `drafts/pdfs.py` (runs CV-Builder's scripts, checks facts). `app/draft_view.py` shows them.

@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))  # so the project modules are found
 import applications
 import apply_routes
 import database
-from app import add_job, apply_view, draft_view
+from app import add_job, apply_view, draft_view, inbox_view
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
@@ -163,6 +163,7 @@ def main():
         st.error(f"Problem in your settings: {error}")
         return
 
+    inbox_view.watch()
     jobs, hidden, last_collected = load_jobs(profile)
     hidden = [job for job in hidden if job["hidden"] == "full-time"]
     drafts = draft_view.load()
@@ -172,6 +173,7 @@ def main():
     log = apply_view.load()
     apply_view.show_list(log)
     apply_view.show_gmail()
+    inbox_view.show(inbox_view.load())
     if not jobs and not hidden:
         st.info("No jobs yet. Click the button above to collect some.")
         return

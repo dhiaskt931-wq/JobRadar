@@ -180,9 +180,13 @@ def show_gmail():
     with st.expander(f"📧 Gmail: {'connected' if address else 'not connected'}"):
         if address:
             st.markdown(f"Applications by email are sent from **{escape(address)}**, only after your click.")
-            return
-        st.markdown("The README section \"Connect Gmail\" explains each step.")
-        file = st.file_uploader("1. The JSON file from Google Cloud", type="json", key="gmail_file")
+            if gmail.can_read():
+                return
+            st.info("Connect Gmail again once, so JobRadar can also find replies to your applications.")
+        else:
+            st.markdown("The README section \"Connect Gmail\" explains each step.")
+        file = None if gmail.CLIENT.is_file() and address else st.file_uploader(
+            "1. The JSON file from Google Cloud", type="json", key="gmail_file")
         if file:
             try:
                 gmail.save_client(file.getvalue())
@@ -191,8 +195,8 @@ def show_gmail():
                 return
         if not gmail.CLIENT.is_file():
             return
-        st.caption("The file is saved. You can delete it from your Downloads folder.")
-        if st.button("2. Connect Gmail", key="gmail_connect", type="primary"):
+        st.caption("The JSON file is saved in JobRadar. You can delete it from your Downloads folder.")
+        if st.button("Connect Gmail again" if address else "2. Connect Gmail", key="gmail_connect", type="primary"):
             try:
                 with st.spinner("Please log in on the Google page that just opened. JobRadar waits 4 minutes..."):
                     gmail.connect(load_applicant()["email"])
