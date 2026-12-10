@@ -107,6 +107,14 @@ text of these emails go to Claude; the rest of your inbox is not read. A clear r
 updates the status, and Windows shows a notification. If JobRadar is not sure, it asks you. Wrong?
 Choose the right kind under "Replies" and click "Save". Please check your spam folder yourself.
 
+### Autopilot
+
+Turn it on under "Autopilot" in the dashboard and choose a time. Windows Task Scheduler then runs
+`autopilot.py` every day: it collects jobs, checks for replies and shows one notification. Making CVs
+is a separate check box (at most `max_per_run` per day). It never applies and never sends emails.
+The computer must be on and you must be logged in; a missed run starts later. The log is in
+`data/autopilot.log`. If you move the JobRadar folder, turn it off first and on again afterwards.
+
 ## Ranking
 
 | Stars | Meaning |

@@ -5,9 +5,7 @@ Only emails that mention a company from the application log are opened. Claude s
 never changed, answered or deleted. A status changes only if the match is certain.
 """
 import json
-import os
 import re
-import subprocess
 import tempfile
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -18,6 +16,7 @@ import applications
 import apply_routes
 import database
 import gmail
+import notifications
 from collectors.common import html_to_text
 from drafts import claude_runner
 
@@ -255,29 +254,9 @@ def correct(db, message_id, kind):
                    (STATUS.get(kind, "applied"), message_id))
 
 
-# ---------------------------------------------------------------- Windows notification
-
-TOAST = r"""
-$null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
-$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
-$texts = $xml.GetElementsByTagName('text')
-$null = $texts.Item(0).AppendChild($xml.CreateTextNode($env:JOBRADAR_TITLE))
-$null = $texts.Item(1).AppendChild($xml.CreateTextNode($env:JOBRADAR_TEXT))
-$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
-"""
-
-
 def notify(replies):
-    """Show one Windows notification for all new replies. Texts are passed as data, never as code."""
+    """Show one Windows notification for all new replies."""
     if not replies:
         return False
     title = "JobRadar: new reply" if len(replies) == 1 else f"JobRadar: {len(replies)} new replies"
-    text = "\n".join(f"{reply['kind'].capitalize()}: {reply['company']}" for reply in replies[:3])
-    try:
-        result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", TOAST], timeout=20,
-                                capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                                env={**os.environ, "JOBRADAR_TITLE": title, "JOBRADAR_TEXT": text})
-    except (OSError, subprocess.TimeoutExpired):
-        return False  # the dashboard shows the reply anyway
-    return result.returncode == 0
+    return notifications.show(title, "\n".join(f"{reply['kind'].capitalize()}: {reply['company']}" for reply in replies[:3]))

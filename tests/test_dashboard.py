@@ -283,6 +283,18 @@ class Page(unittest.TestCase):
             self.assertEqual(self.status(), "rejected")
             self.assertEqual(checked.call_count, 1)
 
+    def test_autopilot(self):
+        with patch("autopilot._powershell") as powershell:
+            page = self.open()
+            powershell.assert_not_called()
+            self.assertFalse(page.checkbox(key="autopilot_cvs").value)
+            page.button(key="autopilot_on").click().run()
+            self.assertFalse(page.exception)
+            self.assertEqual(powershell.call_args.kwargs["JR_TIME"], "08:00")
+            page.button(key="autopilot_off").click().run()
+            self.assertFalse(page.exception)
+        self.assertEqual(powershell.call_count, 2)
+
     def test_daily_limit(self):
         self.ready(1)
         page = self.open()

@@ -78,6 +78,10 @@ clicks Apply; replies update the status. Keep it simple and solid.
   Claude (haiku, no tools) sorts them; the user agreed to this. Fixed word rules were tried and were
   wrong too often. The status changes only if the match is certain. Never print the user's emails.
   `app/inbox_view.py` shows them and checks every 10 minutes while the dashboard is open.
+- `autopilot.py` is the morning run, started by the Windows task "JobRadar Autopilot" (only the user
+  turns it on, in `app/autopilot_view.py`). It runs `collect.py`, `make_drafts.py --auto` (only if the
+  user ticked it) and `inbox.check()`. It must never apply or send. Test with another task name on a
+  copy, and remove that task. `notifications.py` shows Windows notifications.
 - `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
   `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),
   `drafts/pdfs.py` (runs CV-Builder's scripts, checks facts). `app/draft_view.py` shows them.
