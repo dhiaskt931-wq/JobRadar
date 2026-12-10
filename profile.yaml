@@ -140,3 +140,12 @@ field_keywords:
   embedded: [embedded, firmware, mikrocontroller, microcontroller, FPGA, IoT, robotic, robotik, hardware, elektronik, electronic, eingebettete]
   DevOps: [devops, cloud, kubernetes, docker, aws, azure, linux, site reliability, platform engineer, SRE]
   IT: [IT, ICT, cyber, security engineer, informationssicherheit, ISMS, systemadmin, netzwerkadmin, helpdesk, SAP, digitalisierung]
+
+# The "Prepare CV" button shows this folder and these steps. CV-Builder is a separate project.
+cv_builder:
+  folder: 'C:\path\to\cv-builder'
+  steps:
+    - "Type: **Check this job and write a CV if it fits.** Then paste with `Ctrl + V` and press Enter."
+    - "Read the assessment and answer its questions. It only creates a CV if the job fits."
+    - "Open the PDF in the `output` folder, under the company's name, and check every line."
+    - "Apply on the job page, then set the job's status to **applied** here."

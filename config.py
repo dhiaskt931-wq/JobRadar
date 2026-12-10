@@ -14,7 +14,7 @@ SECTIONS = [
     "student", "skills", "fields", "low_priority_roles", "languages",
     "availability", "job_types", "pflichtpraktikum", "pay", "location",
     "football", "stars", "exclusions", "field_keywords",
-    "skill_aliases", "off_topic_words", "german_max_stars",
+    "skill_aliases", "off_topic_words", "german_max_stars", "cv_builder",
 ]
 SKILL_LEVELS = ["strong", "good", "basic"]
 
@@ -58,6 +58,11 @@ def load_profile(path=PROFILE_PATH):
         raise ValueError(f"{', '.join(sorted(different))}: must be in both 'fields' and "
                          "'field_keywords'. To add a search word, put it inside the [...] "
                          "of a field under 'field_keywords' only.")
+
+    cv_builder = profile["cv_builder"]
+    if not (isinstance(cv_builder, dict) and isinstance(cv_builder.get("folder"), str)
+            and isinstance(cv_builder.get("steps"), list)):
+        raise ValueError("cv_builder needs a 'folder' and a list of 'steps'")
 
     return profile
 

@@ -46,6 +46,12 @@ For LinkedIn, StepStone or any other site: open "Add a job by hand", paste the
 link and the ad text, check what JobRadar understood, and save. JobRadar never
 opens the link itself. Adding the same link again corrects the job.
 
+### Prepare a CV
+
+"Prepare CV" copies the job link and shows the steps for CV-Builder, a separate
+project. For LinkedIn jobs, use "Copy link + job text" instead. The folder and
+the steps are under `cv_builder` in `profile.yaml`.
+
 ## Ranking
 
 | Stars | Meaning |
@@ -88,4 +94,4 @@ Every job also shows a short reason. Skills, German limits and other rules are i
 - [x] 4. Rule-based ranking
 - [x] 5. Dashboard
 - [x] 6. Add job manually
-- [ ] 7. Prepare CV button
+- [x] 7. Prepare CV button

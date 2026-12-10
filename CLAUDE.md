@@ -58,6 +58,7 @@ and solid so v2 can build on it.
   a reason. Ranks are calculated when jobs are shown, never stored.
 - `collectors/manual.py` reads ads pasted by the user (no downloads);
   `app/add_job.py` is its form. Jobs added by hand are never hidden.
+- `app/prepare_cv.py` is the "Prepare CV" window; folder and steps are in `profile.yaml`.
 - `app/dashboard.py` is the page, `app/filters.py` its logic. Job texts come from
   strangers: always show them through `escape()` or `readable()`.
 - Tests: `.venv\Scripts\python.exe -m unittest` (offline, no network)

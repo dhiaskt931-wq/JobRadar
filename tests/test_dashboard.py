@@ -126,6 +126,27 @@ class Page(unittest.TestCase):
         next(button for button in page.button if button.label == label).click().run()
         self.assertFalse(page.exception)
 
+    def test_prepare_cv(self):
+        self.add(1)
+        page = self.open()
+        with patch("subprocess.run") as run:
+            page.button(key="cv_1").click().run()
+            self.assertFalse(page.exception)
+            self.assertEqual(run.call_args.kwargs["input"].decode("utf-8"), "https://example.com")
+            self.assertTrue(any("claude" in code.value for code in page.code))
+            page.button(key="copy_text").click().run()
+            self.assertFalse(page.exception)
+            self.assertEqual(run.call_count, 2)  # the link is not copied again
+            self.assertIn("Python and SQL", run.call_args.kwargs["input"].decode("utf-8"))
+
+    def test_prepare_cv_without_clipboard(self):
+        self.add(1)
+        page = self.open()
+        with patch("subprocess.run", side_effect=OSError):
+            page.button(key="cv_1").click().run()
+        self.assertFalse(page.exception)
+        self.assertIn("did not work", page.warning[0].value)
+
     def test_add_job_by_hand(self):
         page = self.open()
         self.click(page, "Read the ad")

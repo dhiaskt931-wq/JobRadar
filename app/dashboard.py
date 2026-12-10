@@ -12,7 +12,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))  # so the project modules are found
 
 import database
-from app import add_job
+from app import add_job, prepare_cv
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
@@ -90,7 +90,7 @@ def show_filters(jobs, hidden):
     return filter_jobs(jobs, min_stars, search, sports_only, new_only, **chosen)
 
 
-def show_job(job):
+def show_job(job, profile):
     with st.container(border=True):
         left, right = st.columns([4, 1], vertical_alignment="top")
         badge = ("✨ NEW " if job["is_new"] else "") + ("⚽ " if job["sports"] else "")
@@ -110,6 +110,9 @@ def show_job(job):
                         label_visibility="collapsed")
         if job["url"].startswith(("https://", "http://")):
             right.link_button("Open job ↗", job["url"], width="stretch")
+            if right.button("📄 Prepare CV", key=f"cv_{job['id']}", width="stretch"):
+                st.session_state.pop("cv_copied", None)
+                prepare_cv.show(job, profile["cv_builder"])
 
         with left.expander("Details"):
             show_details(job)
@@ -160,7 +163,7 @@ def main():
         st.info("No job matches these filters.")
     limit = st.session_state.setdefault("limit", PAGE_SIZE)
     for job in shown[:limit]:
-        show_job(job)
+        show_job(job, profile)
     if len(shown) > limit and st.button(f"Show more ({len(shown) - limit} left)"):
         st.session_state["limit"] += PAGE_SIZE
         st.rerun()
