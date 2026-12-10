@@ -35,7 +35,7 @@ All names, companies and addresses in the pictures are invented.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Job sources] --> B[(SQLite<br>without duplicates)]
     B --> C[Rule-based<br>ranking]
     C --> D[Dashboard]
