@@ -3,3 +3,4 @@ PyYAML==6.0.4
 python-dotenv==1.2.4
 streamlit[pdf]==1.68.0
 playwright==1.65.3
+google-auth-oauthlib==1.5.0

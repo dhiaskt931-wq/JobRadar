@@ -9,6 +9,7 @@ import applications
 import apply_routes
 import database
 import form_filler
+import gmail
 from app.filters import escape
 from config import cv_builder_path, load_applicant
 from drafts import pdfs
@@ -77,6 +78,7 @@ def _show_kit(job, draft, log, limit):
         st.error(str(error))
         return
     german = draft["language"] == "de"
+    by_email = bool(job["route"]) and job["route"]["route"] == apply_routes.EMAIL
 
     st.markdown("**1. Check your documents**")
     for warning in draft["warnings"]:
@@ -87,7 +89,11 @@ def _show_kit(job, draft, log, limit):
         st.info("This ad also mentions: " + escape(", ".join(extra)) + ". Add it yourself if it is required.")
 
     st.markdown("**2. Send your application**")
-    _show_route(job, applicant, german)
+    if by_email:
+        if _show_email(job, draft, applicant, german, f"Today: {today} of {limit}."):
+            return  # sent with Gmail, so there is nothing to save by hand
+    else:
+        _show_route(job)
     with st.expander("Answers for the form (click the copy symbol)", expanded=True):
         left, right = st.columns(2)
         for number, (question, answer) in enumerate(applications.form_answers(job, applicant, german)):
@@ -121,16 +127,84 @@ def _show_files(job, draft):
         os.startfile(cv.parent)
 
 
-def _show_route(job, applicant, german):
-    route = job["route"]
-    st.markdown(f"Apply via: **{escape(apply_routes.label(route))}**")
-    if route and route["route"] == apply_routes.EMAIL:
-        subject, text = applications.email_text(job, applicant, german)
-        for question, answer in (("To", route["email"]), ("Subject", subject), ("Text", text)):
+def _show_email(job, draft, applicant, german, today):
+    """The email with a "send" button, or texts to copy if Gmail is not connected. True = handled here."""
+    to = job["route"]["email"]
+    subject, text = applications.email_text(job, applicant, german)
+    address = gmail.connected()
+    if not address:
+        st.info("Connect Gmail on the main page to send this email from here. Or copy it and attach both PDFs.")
+        for question, answer in (("To", to), ("Subject", subject), ("Text", text)):
             st.caption(question)
             st.code(answer, language=None, wrap_lines=True)
-        st.caption("Attach both PDFs.")
-        return
+        return False
+
+    files = [draft["cv_path"], draft["letter_path"]]
+    st.markdown(f"**From:** {escape(address)}  \n**To:** {escape(to)}  \n"
+                f"**Attached:** {escape(', '.join(Path(file).name for file in files))}")
+    subject = st.text_input("Subject", subject, key=f"subject_{job['id']}")
+    text = st.text_area("Text", text, height=260, key=f"text_{job['id']}")
+    if st.button("Send a test to myself", key=f"test_{job['id']}"):
+        try:
+            with st.spinner("Sending the test..."):
+                gmail.send_test(subject, text, files)
+            st.success(f"The test was sent to {escape(address)}. The company got nothing.")
+        except (gmail.GmailError, ValueError) as error:
+            st.error(escape(str(error)))
+    checked = st.checkbox("I checked the CV, the letter, the address and the text", key=f"checked_{job['id']}")
+    st.caption(f"This sends a real application to {escape(to)}. {today}")
+    if st.button("📨 Send application", key=f"send_{job['id']}", type="primary", disabled=not checked):
+        try:
+            with st.spinner("Sending..."):
+                gmail.send_application(job["id"], to, subject, text)
+        except gmail.Uncertain:
+            st.session_state["email_result"] = (False, "The connection broke while sending. Look in the \"Sent\" folder of "
+                                                "Gmail. If the email is not there, open \"✓ Applied\" on the job and "
+                                                "click \"This was a mistake\".")
+        except (gmail.GmailError, ValueError) as error:
+            st.error(escape(str(error)))
+            return True
+        else:
+            st.session_state["email_result"] = (True, f"Your application was sent to {to}.")
+        st.session_state.pop(f"status_{job['id']}", None)
+        st.rerun()
+    return True
+
+
+def show_gmail():
+    """The Gmail connection, and the result of the last email."""
+    if "email_result" in st.session_state:
+        sent, text = st.session_state.pop("email_result")
+        (st.success if sent else st.warning)(escape(text))
+    address = gmail.connected()
+    with st.expander(f"📧 Gmail: {'connected' if address else 'not connected'}"):
+        if address:
+            st.markdown(f"Applications by email are sent from **{escape(address)}**, only after your click.")
+            return
+        st.markdown("The README section \"Connect Gmail\" explains each step.")
+        file = st.file_uploader("1. The JSON file from Google Cloud", type="json", key="gmail_file")
+        if file:
+            try:
+                gmail.save_client(file.getvalue())
+            except gmail.GmailError as error:
+                st.error(str(error))
+                return
+        if not gmail.CLIENT.is_file():
+            return
+        st.caption("The file is saved. You can delete it from your Downloads folder.")
+        if st.button("2. Connect Gmail", key="gmail_connect", type="primary"):
+            try:
+                with st.spinner("Please log in on the Google page that just opened. JobRadar waits 4 minutes..."):
+                    gmail.connect(load_applicant()["email"])
+            except (gmail.GmailError, ValueError) as error:
+                st.error(escape(str(error)))
+                return
+            st.rerun()
+
+
+def _show_route(job):
+    route = job["route"]
+    st.markdown(f"Apply via: **{escape(apply_routes.label(route))}**")
     target = route["target"] if route else job["url"]
     if not target.startswith(("https://", "http://")):
         return

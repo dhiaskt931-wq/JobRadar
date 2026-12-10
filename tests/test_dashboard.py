@@ -9,6 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 import applications
 import database
+import gmail
 from app import apply_view
 from app.filters import escape, filter_jobs, readable
 from collectors.common import Job
@@ -65,6 +66,8 @@ class Page(unittest.TestCase):
         example = load_applicant(Path(DASHBOARD).parent.parent / "applicant.example.yaml")
         for target, name, value in [(applications, "SENT_FOLDER", Path(folder.name) / "sent"),
                                     (apply_view, "load_applicant", lambda: example),
+                                    (gmail, "TOKEN", Path(folder.name) / "token.json"),
+                                    (gmail, "CLIENT", Path(folder.name) / "client.json"),
                                     (apply_view, "_letter", lambda job: "Dear Hiring Team")]:
             replaced = patch.object(target, name, value)
             replaced.start()
@@ -230,6 +233,24 @@ class Page(unittest.TestCase):
         start.assert_called_once_with(1)
         self.assertIn("Birthday", page.warning[-1].value)
         self.assertEqual(self.status(), "new")  # filling in is not applying
+
+    def test_send_by_email(self):
+        self.ready(1)
+        db = database.connect()
+        with db:
+            db.execute("INSERT OR REPLACE INTO routes VALUES (1, 'email', 'https://firm.de', 'jobs@firm.de', '', '2027-01-01')")
+        db.close()
+        with patch("gmail.connected", return_value="sam@example.com"), patch("gmail.send_application") as send:
+            page = self.open()
+            page.button(key="apply_1").click().run()
+            self.assertFalse(page.exception)
+            self.assertTrue(page.button(key="send_1").disabled)  # first the user confirms the check
+            page.checkbox(key="checked_1").check().run()
+            send.assert_not_called()
+            page.button(key="send_1").click().run()
+            self.assertFalse(page.exception)
+        self.assertEqual((send.call_count, send.call_args.args[:2]), (1, (1, "jobs@firm.de")))
+        self.assertIn("was sent", page.success[0].value)
 
     def test_daily_limit(self):
         self.ready(1)

@@ -171,6 +171,7 @@ def main():
     add_job.show(profile, jobs)
     log = apply_view.load()
     apply_view.show_list(log)
+    apply_view.show_gmail()
     if not jobs and not hidden:
         st.info("No jobs yet. Click the button above to collect some.")
         return

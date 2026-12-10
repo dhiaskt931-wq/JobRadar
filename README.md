@@ -83,6 +83,22 @@ you still have to answer (e.g. date of birth, consent). You check it and click s
 
 It stops you from applying twice for the same role and at `daily_limit` in `profile.yaml`.
 
+### Connect Gmail (once)
+
+Needed only to send applications by email. Use the Google account from your CV.
+
+1. Create a project named `JobRadar`: https://console.cloud.google.com/projectcreate
+2. Enable the Gmail API: https://console.cloud.google.com/apis/library/gmail.googleapis.com
+3. Set up the login as **Personal**: https://console.cloud.google.com/auth/overview/personal
+   (only your own account can use it, so Google needs no review)
+4. Create a client with the type **Desktop app** and download the JSON file:
+   https://console.cloud.google.com/auth/clients
+5. In the dashboard open "Gmail: not connected", add the file and click "Connect Gmail".
+
+Try "Send a test to myself" first. The login file and token stay in `data/gmail/` (private).
+JobRadar may only send emails, not read them, and sends only after you tick the check box and
+click "Send application". Remove the access any time: https://myaccount.google.com/connections
+
 ## Ranking
 
 | Stars | Meaning |
