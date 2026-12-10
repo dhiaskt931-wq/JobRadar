@@ -63,6 +63,13 @@ Claude Code to write a CV and a cover letter for a job. One-time setup: copy
 The files are in `data/applications/`, and `data/drafts.log` shows what happened.
 Nothing is ever sent.
 
+### How to apply
+
+Every job shows its route: an email address, Personio, Greenhouse, Lever, LinkedIn
+or another portal. New jobs are checked after collecting; `python apply_routes.py`
+checks them by hand. An email address counts only if the ad asks for applications
+there; other addresses are shown as "Contact" in the details.
+
 ## Ranking
 
 | Stars | Meaning |
@@ -111,7 +118,7 @@ Every job also shows a short reason. Skills, German limits and other rules are i
 
 - [x] 8. Automatic CV and cover letter drafts
 - [x] 9. Paste a link and get the full kit
-- [ ] 10. Detect how to apply
+- [x] 10. Detect how to apply
 - [ ] 11. One-click apply, always with a preview first
 - [ ] 12. Inbox watcher and notifications
 - [ ] 13. Daily autopilot

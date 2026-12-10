@@ -61,14 +61,30 @@ def _search(session, params):
         time.sleep(0.2)
 
 
-def _load_description(session, source_id):
+def _load_details(session, source_id):
     encoded = base64.b64encode(source_id.encode()).decode()
+    response = session.get(f"{BASE_URL}/v4/jobdetails/{encoded}", timeout=30)
+    response.raise_for_status()
+    return response.json()
+
+
+def _load_description(session, source_id):
     try:
-        response = session.get(f"{BASE_URL}/v4/jobdetails/{encoded}", timeout=30)
-        response.raise_for_status()
-        return response.json().get("stellenangebotsBeschreibung") or ""
+        return _load_details(session, source_id).get("stellenangebotsBeschreibung") or ""
     except (requests.RequestException, ValueError):
         return ""  # the next run tries again
+
+
+def external_url(source_id):
+    """The employer's or job board's page for this job, or "" if it exists only here."""
+    session = make_session()
+    session.headers.update(HEADERS)
+    try:
+        return _load_details(session, source_id).get("externeURL") or ""
+    except requests.HTTPError as error:
+        if error.response.status_code == 404:
+            return ""  # the job is offline
+        raise
 
 
 def _to_job(offer, profile):

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
+import apply_routes
 import database
 import make_drafts
 from app.filters import escape
@@ -98,6 +99,9 @@ def show_button(column, job, draft):
 def show_preview(job, draft):
     st.markdown(f"**{escape(job['title'])}** · {escape(job['company'])}")
     st.markdown(f"{VERDICTS[draft['verdict']]} · {draft['match_percent']}% of the main requirements")
+    st.markdown(f"**Apply via:** {escape(apply_routes.label(job['route']))}")
+    if job["route"] and job["route"]["target"].startswith(("https://", "http://")):
+        st.link_button("Open application page ↗", job["route"]["target"])
     for warning in draft["warnings"]:
         st.warning(escape(warning))
     ready = draft["state"] == "ready"

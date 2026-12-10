@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS job_sources (
     url TEXT NOT NULL,
     PRIMARY KEY (source, source_id)
 );
+CREATE TABLE IF NOT EXISTS routes (  -- how to apply, see apply_routes.py
+    job_id INTEGER PRIMARY KEY REFERENCES jobs (id),
+    route TEXT NOT NULL, target TEXT NOT NULL, email TEXT NOT NULL, contact TEXT NOT NULL,
+    checked_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 # Job fields copied straight into the jobs table

@@ -38,6 +38,7 @@ def filter_jobs(jobs, min_stars=1, search="", sports_only=False, new_only=False,
         "pay": lambda job: [pay_group(job)],
         "working_times": working_times,
         "statuses": lambda job: [job["status"]],
+        "routes": lambda job: [job["route"]["route"]] if job["route"] else [],
     }
     words = search.lower().split()
     result = []

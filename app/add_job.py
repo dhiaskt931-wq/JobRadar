@@ -5,8 +5,10 @@ checks the fields first, so that no CV is made from wrong data.
 """
 from contextlib import closing
 
+import requests
 import streamlit as st
 
+import apply_routes
 import database
 from app import draft_view
 from app.filters import escape
@@ -121,6 +123,11 @@ def _save(profile, draft, values, status):
         if current == "new":  # never overwrite progress, e.g. "applied"
             database.set_status(db, job_id, status)
             st.session_state.pop(f"status_{job_id}", None)  # redraw the job with its new status
+        try:
+            with st.spinner("Checking how to apply..."):
+                apply_routes.check_job(db, job_id)
+        except (requests.RequestException, ValueError):
+            pass  # the next collection tries again
     making_cv = draft["make_cv"] and current in ("new", "interested") and _needs_cv(job_id, result)
     if making_cv:
         draft_view.generate(job_id)

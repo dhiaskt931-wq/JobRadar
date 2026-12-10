@@ -19,7 +19,7 @@ DASHBOARD = str(Path(__file__).parent.parent / "app" / "dashboard.py")
 def job(**changes):
     base = dict(title="Python job", company="Firm", description="", stars=3, sports=0, sources="arbeitnow",
                 work_mode="on-site", location="Berlin", job_type="Werkstudent", only_mandatory=False,
-                paid="paid", working_time="part-time", status="new", is_new=False)
+                paid="paid", working_time="part-time", status="new", is_new=False, route=None)
     return {**base, **changes}
 
 
@@ -33,11 +33,12 @@ class Filters(unittest.TestCase):
     def test_each_filter(self):
         jobs = [job(), job(stars=5, sports=1, sources="watchlist + bundesagentur", location="Köln",
                            job_type="Praktikum", paid="unknown", working_time="part-time/full-time",
-                           status="applied", title="Data job", is_new=True)]
+                           status="applied", title="Data job", is_new=True, route={"route": "email"})]
         for filters in [dict(min_stars=4), dict(sports_only=True), dict(new_only=True), dict(search="data"),
                         dict(sources=["bundesagentur"]), dict(places=["Outside Berlin"]),
                         dict(job_types=["Praktikum"]), dict(pay=["not stated"]),
-                        dict(working_times=["full-time"]), dict(statuses=["applied"])]:
+                        dict(working_times=["full-time"]), dict(statuses=["applied"]),
+                        dict(routes=["email"])]:
             self.assertEqual(filter_jobs(jobs, **filters), [jobs[1]], filters)
 
     def test_text_is_shown_safely(self):
@@ -55,6 +56,9 @@ class Page(unittest.TestCase):
         patcher = patch.object(database, "connect", lambda: connect(path))
         patcher.start()
         self.addCleanup(patcher.stop)
+        offline = patch("apply_routes.follow", side_effect=lambda url: ("other portal", url, ""))
+        offline.start()
+        self.addCleanup(offline.stop)
 
     def add(self, number, **changes):
         db = database.connect()
@@ -193,6 +197,7 @@ class Page(unittest.TestCase):
     def test_link_is_enough(self):
         page, start = self.add_link({"return_value": self.FOUND})
         self.assertIn("are being made", page.success[0].value)
+        self.assertTrue(any("portal \\(jobs\\.example\\.com\\)" in text.value for text in page.caption))
         self.assertEqual(self.status(), "interested")
         start.assert_called_once()
 

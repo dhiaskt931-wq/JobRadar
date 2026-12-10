@@ -30,7 +30,7 @@ class PageError(Exception):
 
 def read_page(url):
     """Return {title, company, location, work_mode, working_time, description, complete, expired}."""
-    page, final_url = _download(url)
+    page, final_url = download(url)
     posting = find_posting(page)
     if posting and len(posting["description"]) >= MIN_TEXT:
         return {**posting, "complete": bool(posting["title"] and posting["company"])}
@@ -43,13 +43,13 @@ def read_page(url):
 
 # ---------------------------------------------------------------- download
 
-def _is_linkedin(host):
+def is_linkedin(host):
     return re.search(r"(^|\.)(linkedin\.com|lnkd\.in)$", host or "") is not None
 
 
 def _check_address(url):
     parts = urlsplit(url)
-    if _is_linkedin(parts.hostname):
+    if is_linkedin(parts.hostname):
         raise PageError("LinkedIn does not allow programs to read its pages." + PASTE)
     if parts.scheme not in ("http", "https"):
         raise PageError("This link cannot be opened." + PASTE)
@@ -61,7 +61,7 @@ def _check_address(url):
         raise PageError("This link does not lead to a public website.")
 
 
-def _download(url):
+def download(url):
     """Return (HTML, final address). Every redirect is checked again."""
     session = requests.Session()
     try:

@@ -11,6 +11,7 @@ import streamlit as st
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))  # so the project modules are found
 
+import apply_routes
 import database
 from app import add_job, draft_view
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
@@ -26,8 +27,10 @@ def load_jobs(profile):
         last_visit = database.track_visit(db)
         last_collected = database.get_setting(db, "last_collected")
         jobs, hidden = rank_jobs(database.all_jobs(db), profile)
+        routes = apply_routes.all_routes(db)
     for job in jobs + hidden:
         job["is_new"] = job["first_seen"] > last_visit
+        job["route"] = routes.get(job["id"])
     return jobs, hidden, last_collected
 
 
@@ -90,6 +93,7 @@ def show_filters(jobs, hidden, drafts):
     if side.toggle("📄 CV ready only", key="cv_only"):
         jobs = [job for job in jobs if drafts.get(job["id"], {}).get("state") == "ready"]
     chosen = {
+        "routes": side.multiselect("How to apply", apply_routes.ROUTES, key="routes"),
         "statuses": side.multiselect("Status", database.STATUSES, key="statuses"),
         "places": side.multiselect("Location", PLACES, key="places"),
         "job_types": side.multiselect("Job type", sorted({job_label(job) for job in jobs}), key="job_types"),
@@ -111,7 +115,7 @@ def show_job(job, draft):
                  job["location"], job["work_mode"] if job["work_mode"] != "unknown" else "",
                  job_label(job), job["working_time"] or "hours not stated", job["pay"] or job["paid"]]
         left.markdown(escape(" · ".join(f for f in facts if f and f != "unknown")))
-        left.caption(f"Why: {escape(job['reason'])}")
+        left.caption(f"Why: {escape(job['reason'])}  \nApply via: {escape(apply_routes.label(job['route']))}")
 
         key = f"status_{job['id']}"
         if key not in st.session_state:
@@ -133,6 +137,7 @@ def show_details(job):
         "Start": job["start_date"], "Duration": job["duration"],
         "German needed": job["german"], "Ad language": "English" if job["english"] else "German",
         "Posted": job["posted_at"], "Last seen": job["last_seen"][:10], "Source": job["sources"],
+        "Apply via": apply_routes.label(job["route"]), "Contact": job["route"]["contact"] if job["route"] else "",
     }
     st.markdown("  \n".join(f"**{name}:** {escape(value or 'not stated')}" for name, value in details.items()))
     st.divider()

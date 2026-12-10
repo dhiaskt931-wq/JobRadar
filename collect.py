@@ -11,6 +11,7 @@ from datetime import datetime
 
 import requests
 
+import apply_routes
 import database
 from collectors import arbeitnow, bundesagentur, watchlist
 from collectors.common import detect_working_time
@@ -75,6 +76,9 @@ def main():
     db = database.connect()
     only_list = "--list" in sys.argv
     failed = [] if only_list else run_collectors(db, profile)
+    if not only_list:
+        print("how to apply: checking new jobs...")
+        print("  {} jobs checked, {} failed".format(*apply_routes.check_new_jobs(db)))
     if failed:
         print(f"These sources failed: {', '.join(failed)}")
     if "--quiet" in sys.argv:

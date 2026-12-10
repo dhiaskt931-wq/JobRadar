@@ -60,6 +60,8 @@ clicks Apply; replies update the status. Keep it simple and solid.
 - `collectors/page.py` reads one pasted link (robots.txt respected, LinkedIn never opened);
   `collectors/manual.py` reads pasted ad text;
   `app/add_job.py` is its form. Jobs added by hand are never hidden.
+- `apply_routes.py` finds out how to apply (table `routes`). Addresses for questions are
+  never used as application addresses. Paid-click links are not opened automatically.
 - `make_drafts.py` makes CVs in the background: `drafts/store.py` (queue in SQLite),
   `drafts/claude_runner.py` (`claude -p` in the CV-Builder folder, may only read),
   `drafts/pdfs.py` (runs CV-Builder's scripts, checks facts). `app/draft_view.py` shows them.
