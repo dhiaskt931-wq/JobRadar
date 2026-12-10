@@ -19,6 +19,7 @@ from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
 
 PAGE_SIZE = 25
+ROUTE_COLORS = {apply_routes.EMAIL: "green", apply_routes.PORTAL: "orange"}  # all others are blue
 STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "interview": "💬", "rejected": "❌"}
 
 
@@ -115,7 +116,9 @@ def show_job(job, draft):
                  job["location"], job["work_mode"] if job["work_mode"] != "unknown" else "",
                  job_label(job), job["working_time"] or "hours not stated", job["pay"] or job["paid"]]
         left.markdown(escape(" · ".join(f for f in facts if f and f != "unknown")))
-        left.caption(f"Why: {escape(job['reason'])}  \nApply via: {escape(apply_routes.label(job['route']))}")
+        left.caption(f"Why: {escape(job['reason'])}")
+        color = ROUTE_COLORS.get(job["route"]["route"], "blue") if job["route"] else "gray"
+        left.markdown(f":{color}-badge[Apply via: {escape(apply_routes.label(job['route']))}]")
 
         key = f"status_{job['id']}"
         if key not in st.session_state:

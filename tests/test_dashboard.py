@@ -197,7 +197,7 @@ class Page(unittest.TestCase):
     def test_link_is_enough(self):
         page, start = self.add_link({"return_value": self.FOUND})
         self.assertIn("are being made", page.success[0].value)
-        self.assertTrue(any("portal \\(jobs\\.example\\.com\\)" in text.value for text in page.caption))
+        self.assertTrue(any("portal \\(jobs\\.example\\.com\\)" in text.value for text in page.markdown))
         self.assertEqual(self.status(), "interested")
         start.assert_called_once()
 
