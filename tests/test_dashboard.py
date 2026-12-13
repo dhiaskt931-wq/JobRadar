@@ -59,9 +59,11 @@ def reply(kind, certain=True, seen=False, job_id=1):
 class Lists(unittest.TestCase):
     def test_default_list_only_has_open_jobs(self):
         jobs = [{"id": number, "status": status} for number, status in
-                enumerate(["new", "interested", "applied", "interview", "rejected"], start=1)]
+                enumerate(["new", "interested", "applied", "interview", "rejected", "not available", "problem",
+                           "not interested"], start=1)]
         self.assertEqual([job["id"] for job in default_jobs(jobs, [])], [1, 2])
-        self.assertEqual(default_jobs(jobs, ["applied"]), jobs)  # with a status filter, filter_jobs decides
+        self.assertEqual([job["id"] for job in default_jobs(jobs, ["applied", "rejected"])], [3, 5])
+        self.assertEqual(default_jobs(jobs, ["problem"]), [])  # archived jobs are only in "Archived"
 
     def test_confirmations_are_not_important(self):
         replies = [reply("confirmation"), reply("interview", job_id=2), reply("question", seen=True, job_id=3),
@@ -326,6 +328,58 @@ class Page(unittest.TestCase):
         self.assertTrue(any("2 jobs you applied to" in text.value for text in page.caption))
         self.show_status(page, "applied", "rejected")
         self.assertEqual(sorted(box.key for box in page.selectbox if box.key.startswith("status_")), ["status_2", "status_3"])
+
+    def test_archive(self):
+        self.add(1)
+        self.add(2)
+        page = self.open()
+        self.assertEqual([box.label for box in page.expander if box.label.startswith("🗄️")], ["🗄️ Archived (0)"])
+        self.assertNotIn("problem", page.multiselect(key="statuses").options)
+        page.selectbox(key="status_1").select("problem").run()
+        self.assertFalse(page.exception)
+        self.assertEqual(self.status(), "problem")
+        page = self.open()
+        archive = next(box for box in page.expander if box.label.startswith("🗄️"))
+        self.assertEqual(archive.label, "🗄️ Archived (1)")
+        self.assertEqual([box.key for box in page.selectbox if box.key.startswith("status_")], ["status_2", "status_1"])
+        page.text_input(key="note_1").input("The   link is broken").run()
+        db = database.connect()
+        self.assertEqual(db.execute("SELECT status_note FROM jobs WHERE id = 1").fetchone()[0], "The link is broken")
+        db.close()
+        page = self.open()
+        self.assertEqual(page.text_input(key="note_1").value, "The link is broken")
+        page.selectbox(key="status_1").select("interested").run()  # back from the archive
+        self.assertFalse(page.exception)
+        page = self.open()
+        self.assertEqual(self.status(), "interested")
+        self.assertIn("🗄️ Archived (0)", [box.label for box in page.expander])
+        for status in ("not available", "not interested"):
+            page.selectbox(key="status_1").select(status).run()
+            self.assertEqual(self.status(), status)
+            page = self.open()
+            self.assertIn("🗄️ Archived (1)", [box.label for box in page.expander])
+            self.assertNotIn("note_1", [box.key for box in page.text_input])  # a note only for "problem"
+
+    def test_old_database_gets_the_note_column(self):
+        db = database.connect()
+        with db:
+            db.execute("ALTER TABLE jobs DROP COLUMN status_note")
+            database.save_job(db, Job("arbeitnow", "9", "Werkstudent Python", "Firm", "https://example.com", "Berlin"))
+            db.execute("UPDATE jobs SET status = 'applied'")
+        db.close()
+        db = database.connect()
+        self.addCleanup(db.close)
+        self.assertEqual(tuple(db.execute("SELECT status, status_note FROM jobs").fetchone()), ("applied", ""))
+        self.assertRaises(ValueError, database.set_status, db, 1, "gone")
+        database.set_status(db, 1, "not available")
+
+    def test_archived_jobs_get_no_automatic_cv(self):
+        self.add(1)
+        db = database.connect()
+        self.addCleanup(db.close)
+        database.set_status(db, 1, "not interested")
+        job = {**dict(db.execute("SELECT * FROM jobs").fetchone()), "stars": 5, "description": "x" * 400}
+        self.assertEqual(store.queue_automatic(db, [job], 3, 15), 0)
 
     def test_confirmations_stay_quiet(self):
         self.add(1)

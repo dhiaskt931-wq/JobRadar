@@ -56,13 +56,21 @@ def filter_jobs(jobs, min_stars=1, search="", sports_only=False, new_only=False,
     return result
 
 
+ARCHIVED = ("not available", "problem", "not interested")  # the same as database.ARCHIVED
+
+
 def is_open(job):
     return job["status"] in OPEN
 
 
+def is_archived(job):
+    return job["status"] in ARCHIVED
+
+
 def default_jobs(jobs, statuses):
-    """Without a status filter, only the open jobs: applied, interview and rejected jobs have their own place."""
-    return jobs if statuses else [job for job in jobs if is_open(job)]
+    """Without a status filter, only the open jobs: applied, interview and rejected jobs have their own place.
+    Archived jobs are never in the list, only in "Archived"."""
+    return [job for job in jobs if not is_archived(job) and (job["status"] in statuses if statuses else is_open(job))]
 
 
 def is_important(reply):

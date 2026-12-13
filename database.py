@@ -50,7 +50,8 @@ JOB_COLUMNS = ["title", "company", "url", "location", "work_mode", "job_type", "
                "occupation", "description", "working_time", "pay", "start_date",
                "duration", "posted_at", "sports"]
 VISIT_PAUSE = timedelta(minutes=30)  # a longer break starts a new dashboard visit
-STATUSES = ["new", "interested", "applied", "interview", "rejected"]
+STATUSES = ["new", "interested", "applied", "interview", "rejected", "not available", "problem", "not interested"]
+ARCHIVED = ["not available", "problem", "not interested"]  # out of every list, in "Archived" on the dashboard
 GENERIC_WORDS = {"werkstudent", "working", "student", "praktikum", "praktikant",
                  "pflichtpraktikum", "intern", "internship", "it", "im", "bereich", "in", "und"}
 
@@ -64,8 +65,11 @@ def connect(path=DB_PATH):
     store.prepare(db)
     db.executescript(applications.SCHEMA)
     db.executescript(inbox.SCHEMA)
-    if "sports" not in [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]:
+    job_columns = [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]
+    if "sports" not in job_columns:
         db.execute("ALTER TABLE jobs ADD COLUMN sports INTEGER NOT NULL DEFAULT 0")  # older database
+    if "status_note" not in job_columns:
+        db.execute("ALTER TABLE jobs ADD COLUMN status_note TEXT NOT NULL DEFAULT ''")  # what is wrong with a "problem" job
     with db:  # the LinkedIn route was renamed in milestone 15
         db.execute("UPDATE routes SET route = 'LinkedIn (manual)' WHERE route = 'LinkedIn'")
         db.execute("UPDATE applications SET route = 'LinkedIn (manual)' WHERE route = 'LinkedIn'")
@@ -203,6 +207,11 @@ def set_status(db, job_id, status):
         raise ValueError(f"unknown status '{status}'")
     with db:
         db.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+
+
+def set_note(db, job_id, note):
+    with db:
+        db.execute("UPDATE jobs SET status_note = ? WHERE id = ?", (" ".join(note.split())[:300], job_id))
 
 
 def all_jobs(db):

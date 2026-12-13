@@ -15,8 +15,8 @@ import applications
 import apply_routes
 import database
 from app import add_job, apply_view, autopilot_view, draft_view, inbox_view, reminder_view
-from app.filters import (PAY, PLACES, WORKING_TIMES, confirmed_jobs, default_jobs, escape, filter_jobs, job_label,
-                         place, readable, sources)
+from app.filters import (PAY, PLACES, WORKING_TIMES, confirmed_jobs, default_jobs, escape, filter_jobs, is_archived,
+                         job_label, place, readable, sources)
 from collectors import jsearch
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
@@ -24,7 +24,9 @@ from ranking.ranker import format_hours, rank_jobs
 PAGE_SIZE = 25
 ROUTE_COLORS = {apply_routes.EMAIL: "green", apply_routes.PORTAL: "orange"}  # all others are blue
 STATUS_LABELS = {"applied": "applied, waiting", "confirmed": "applied – confirmed"}
-STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "interview": "💬", "rejected": "❌"}
+STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "interview": "💬", "rejected": "❌",
+                "not available": "🚫", "problem": "⚠️", "not interested": "🙅"}
+LISTED = [status for status in database.STATUSES if status not in database.ARCHIVED]
 
 
 def load_jobs(profile):
@@ -88,7 +90,14 @@ def save_status(job_id):
             job = db.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
             applications.record(db, dict(job), apply_routes.all_routes(db).get(job_id))
         database.set_status(db, job_id, status)
-    st.toast(f"Saved: {status}", icon=STATUS_ICONS[status])
+    st.toast(f"Saved: {status}" + (". It is now under 🗄️ Archived" if status in database.ARCHIVED else "")
+             + (", where you can write what is wrong." if status == "problem" else ""), icon=STATUS_ICONS[status])
+
+
+def save_note(job_id):
+    with closing(database.connect()) as db:
+        database.set_note(db, job_id, st.session_state[f"note_{job_id}"])
+    st.toast("Note saved", icon="📝")
 
 
 def show_filters(jobs, hidden, drafts):
@@ -105,7 +114,7 @@ def show_filters(jobs, hidden, drafts):
         jobs = [job for job in jobs if drafts.get(job["id"], {}).get("state") == "ready"]
     chosen = {
         "routes": side.multiselect("How to apply", apply_routes.ROUTES, key="routes"),
-        "statuses": side.multiselect("Status", database.STATUSES, key="statuses"),
+        "statuses": side.multiselect("Status", LISTED, key="statuses"),
         "places": side.multiselect("Location", PLACES, key="places"),
         "job_types": side.multiselect("Job type", sorted({job_label(job) for job in jobs}), key="job_types"),
         "pay": side.multiselect("Pay", PAY, key="pay"),
@@ -114,7 +123,8 @@ def show_filters(jobs, hidden, drafts):
     }
     side.caption("An empty filter shows everything. Without a status, only jobs you have not applied to.")
     shown = default_jobs(jobs, chosen["statuses"])
-    return filter_jobs(shown, min_stars, search, sports_only, new_only, **chosen), len(jobs) - len(shown)
+    put_away = sum(not is_archived(job) for job in jobs) - len(shown)
+    return filter_jobs(shown, min_stars, search, sports_only, new_only, **chosen), put_away
 
 
 def show_job(job, draft, log, limit, confirmed=frozenset()):
@@ -192,8 +202,9 @@ def main():
 
     # Hidden jobs only count once you have given them a status
     counts = Counter(job["status"] for job in jobs + [job for job in hidden if job["status"] != "new"])
-    for column, status in zip(st.columns(len(database.STATUSES)), database.STATUSES):
+    for column, status in zip(st.columns(len(LISTED) + 1), LISTED):
         column.metric(f"{STATUS_ICONS[status]} {STATUS_LABELS.get(status, status)}", counts[status])
+    st.columns(len(LISTED) + 1)[-1].metric("🗄️ archived", sum(counts[status] for status in database.ARCHIVED))
 
     shown, put_away = show_filters(jobs, hidden, drafts)
     with st.sidebar.expander("Career pages to check yourself"):
@@ -212,6 +223,33 @@ def main():
     if len(shown) > limit and st.button(f"Show more ({len(shown) - limit} left)"):
         st.session_state["limit"] += PAGE_SIZE
         st.rerun()
+    show_archive([job for job in jobs + hidden if is_archived(job)])
+
+
+def show_archive(jobs):
+    """Jobs that are gone, have a problem, or that you skipped. Change the status to bring one back."""
+    with st.expander(f"🗄️ Archived ({len(jobs)})"):
+        if not jobs:
+            st.caption("Nothing here. Choose \"not available\", \"problem\" or \"not interested\" as the status of a job "
+                       "to move it here.")
+        for job in jobs:
+            with st.container(border=True):
+                left, right = st.columns([4, 1], vertical_alignment="center")
+                left.markdown(f"**{escape(job['title'])}** · {escape(job['company'])}")
+                if job["status"] == "problem":
+                    key = f"note_{job['id']}"
+                    st.session_state.setdefault(key, job["status_note"])
+                    left.text_input("What is wrong? (optional)", key=key, on_change=save_note, args=(job["id"],),
+                                    max_chars=300, placeholder="e.g. the link is broken, the pay is wrong")
+                elif job["status_note"]:
+                    left.caption(f"Note: {escape(job['status_note'])}")
+                if job["url"].startswith(("https://", "http://")):
+                    left.markdown(f"[Open job ↗]({job['url']})")
+                key = f"status_{job['id']}"
+                st.session_state.setdefault(key, job["status"])
+                right.selectbox("Status", database.STATUSES, key=key, on_change=save_status, args=(job["id"],),
+                                format_func=lambda status: f"{STATUS_ICONS[status]} {status}",
+                                help="Choose another status to bring the job back")
 
 
 main()
