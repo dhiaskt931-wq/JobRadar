@@ -171,11 +171,15 @@ def _show_email(job, draft, applicant, german, today):
     return True
 
 
-def show_gmail():
-    """The Gmail connection, and the result of the last email."""
+def show_email_result():
+    """The result of the last email, on the main page."""
     if "email_result" in st.session_state:
         sent, text = st.session_state.pop("email_result")
         (st.success if sent else st.warning)(escape(text))
+
+
+def show_gmail():
+    """The Gmail connection."""
     address = gmail.connected()
     with st.expander(f"📧 Gmail: {'connected' if address else 'not connected'}"):
         if address:

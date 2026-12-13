@@ -29,9 +29,9 @@ I built it as a Technische Informatik student at BHT Berlin, for my own job sear
 
 All names, companies and addresses in the pictures are invented.
 
-| Ranked jobs, filters and status | Preview before an application is sent |
-|---|---|
-| [![Dashboard](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Apply window](docs/screenshots/apply.png)](docs/screenshots/apply.png) |
+| Open jobs, summary and tabs | Important replies first | Preview before an application is sent |
+|---|---|---|
+| [![Dashboard](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Replies](docs/screenshots/replies.png)](docs/screenshots/replies.png) | [![Apply window](docs/screenshots/apply.png)](docs/screenshots/apply.png) |
 
 ## How it works
 
@@ -168,6 +168,15 @@ Remove the access any time: https://myaccount.google.com/connections
 
 ## Using it
 
+- **Summary bar:** new jobs since your last visit, jobs ready to apply, applications today and important replies.
+- **Tabs:** "Open" (jobs you have not acted on), "New today", "Ready to apply" (CV and letter done), "Applied" (with
+  reminders and your rejections), "Replies & interviews", "All jobs" and "Archived".
+- **Statuses:** new, interested, applied (✅ "applied – confirmed" once the company confirms), interview, rejected, and
+  three archive statuses: not available, problem (with a note about what is wrong) and not interested. Change the status
+  in "Archived" to bring a job back.
+- **Replies:** interview invitations and questions are shown first, rejections smaller below them, and confirmations
+  only as a number with a closed list.
+
 - **Add a job by hand:** paste a link, and JobRadar reads the page and makes the CV and the letter. For LinkedIn and
   sites that refuse programs (such as StepStone), paste the ad text as well.
 - **CVs:** "Generate CV" makes one, "Make CVs" makes them for the best jobs. ⚠ means: look closely. This uses your normal
@@ -194,7 +203,7 @@ The rest of your inbox is not read.
 .venv\Scripts\python.exe -m unittest
 ```
 
-177 tests run offline. They never send an email, never call an API and never open a real application form.
+186 tests run offline. They never send an email, never call an API and never open a real application form.
 
 ## Project structure
 

@@ -73,6 +73,25 @@ def default_jobs(jobs, statuses):
     return [job for job in jobs if not is_archived(job) and (job["status"] in statuses if statuses else is_open(job))]
 
 
+VIEWS = {"open": "Open", "today": "New today", "ready": "Ready to apply", "applied": "Applied",
+         "replies": "Replies & interviews", "all": "All jobs", "archived": "🗄️ Archived"}
+
+
+def sort_into_views(jobs, drafts, today):
+    """{view: jobs}. A job can be in several views, but each view is drawn on its own."""
+    open_jobs = [job for job in jobs if is_open(job)]
+    return {
+        "open": open_jobs,
+        "today": [job for job in open_jobs if job["first_seen"][:10] == today],
+        "ready": [job for job in open_jobs if (drafts.get(job["id"]) or {}).get("state") == "ready"],
+        "applied": [job for job in jobs if job["status"] == "applied"],
+        "rejected": [job for job in jobs if job["status"] == "rejected"],  # shown closed inside "Applied"
+        "replies": [job for job in jobs if job["status"] == "interview"],
+        "all": [job for job in jobs if not is_archived(job)],
+        "archived": [job for job in jobs if is_archived(job)],
+    }
+
+
 def is_important(reply):
     """Interviews, questions, and emails JobRadar is not sure about (the user has to decide)."""
     return reply["kind"] in IMPORTANT or not reply["certain"]

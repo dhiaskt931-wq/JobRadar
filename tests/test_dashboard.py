@@ -12,7 +12,8 @@ import database
 import gmail
 import inbox
 from app import apply_view, reminder_view
-from app.filters import confirmed_jobs, default_jobs, escape, filter_jobs, readable, split_replies, waiting_important
+from app.filters import (confirmed_jobs, default_jobs, escape, filter_jobs, readable, sort_into_views, split_replies,
+                         waiting_important)
 from collectors.common import Job
 from collectors.page import PageError
 from config import load_applicant, load_profile
@@ -76,6 +77,17 @@ class Lists(unittest.TestCase):
         self.assertEqual(confirmed_jobs(replies), {1, 5})
 
 
+class Views(unittest.TestCase):
+    def test_each_job_in_its_view(self):
+        jobs = [{"id": number, "status": status, "first_seen": seen} for number, status, seen in [
+            (1, "new", "2027-01-05T08:00:00"), (2, "interested", "2027-01-01T08:00:00"), (3, "applied", "2027-01-05T08:00:00"),
+            (4, "interview", "2027-01-01T08:00:00"), (5, "rejected", "2027-01-01T08:00:00"), (6, "problem", "2027-01-05T08:00:00")]]
+        views = sort_into_views(jobs, {2: {"state": "ready"}, 3: {"state": "ready"}}, "2027-01-05")
+        self.assertEqual({view: [job["id"] for job in found] for view, found in views.items()},
+                         {"open": [1, 2], "today": [1], "ready": [2], "applied": [3], "rejected": [5], "replies": [4],
+                          "all": [1, 2, 3, 4, 5], "archived": [6]})
+
+
 class Page(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -119,8 +131,14 @@ class Page(unittest.TestCase):
         self.assertFalse(page.exception)
         return page
 
+    def show_view(self, page, view):
+        page.segmented_control(key="view").set_value(view).run()
+        self.assertFalse(page.exception)
+        return page
+
     def show_status(self, page, *statuses):
-        """Applied, interview and rejected jobs are only listed when you choose their status."""
+        """Applied, interview and rejected jobs are not in the default list: find them under "All jobs"."""
+        self.show_view(page, "all")
         page.multiselect(key="statuses").set_value(list(statuses)).run()
         self.assertFalse(page.exception)
         return page
@@ -308,6 +326,8 @@ class Page(unittest.TestCase):
             self.assertFalse(page.exception)
             self.assertEqual((checked.call_count, notify.call_count), (1, 1))
             self.assertEqual(self.show_status(page, "interview").selectbox(key="status_1").value, "interview")
+            self.show_view(page, "replies")  # the reply and the interview job are in "Replies & interviews"
+            self.assertEqual(page.main.selectbox(key="status_1").value, "interview")
             self.assertIn("evil.com", page.text[0].value)  # plain text, not a picture or link
             page.selectbox(key="kind_m1").select("rejection").run()
             page.button(key="correct_m1").click().run()
@@ -316,49 +336,76 @@ class Page(unittest.TestCase):
             self.assertEqual(checked.call_count, 1)
 
     def test_applied_jobs_have_their_own_place(self):
-        for number in (1, 2, 3):
+        for number in (1, 2, 3, 4):
             self.add(number)
         db = database.connect()
         with db:
             db.execute("UPDATE jobs SET status = 'applied' WHERE id = 2")
             db.execute("UPDATE jobs SET status = 'rejected' WHERE id = 3")
+            db.execute("UPDATE jobs SET status = 'interview' WHERE id = 4")
         db.close()
         page = self.open()
-        self.assertEqual([box.key for box in page.selectbox if box.key.startswith("status_")], ["status_1"])
-        self.assertTrue(any("2 jobs you applied to" in text.value for text in page.caption))
+        keys = lambda: sorted(box.key for box in page.main.selectbox if box.key.startswith("status_"))
+        self.assertEqual(keys(), ["status_1"])  # "Open" is the default view
+        label = page.segmented_control(key="view").format_func
+        self.assertEqual([label(view) for view in ("open", "applied", "replies", "all")],
+                         ["Open (1)", "Applied (1)", "Replies & interviews (1)", "All jobs (4)"])
+        self.show_view(page, "applied")
+        self.assertEqual(keys(), ["status_2", "status_3"])  # rejected jobs are closed away below
+        self.assertIn("❌ Rejected (1)", [box.label for box in page.expander])
+        self.show_view(page, "replies")
+        self.assertEqual(keys(), ["status_4"])
         self.show_status(page, "applied", "rejected")
-        self.assertEqual(sorted(box.key for box in page.selectbox if box.key.startswith("status_")), ["status_2", "status_3"])
+        self.assertEqual(keys(), ["status_2", "status_3"])
+
+    def test_summary_bar(self):
+        self.ready(1)
+        self.add(2)
+        page = self.open()
+        self.assertEqual([(metric.label, metric.value) for metric in page.metric],
+                         [("✨ New since your last visit", "0"), ("📄 Ready to apply", "1"), ("📨 Applied today", "0 of 20"),
+                          ("📬 Important replies", "0")])
+        self.assertEqual(page.segmented_control(key="view").format_func("ready"), "Ready to apply (1)")
+        self.show_view(page, "ready")
+        self.assertEqual([box.key for box in page.main.selectbox if box.key.startswith("status_")], ["status_1"])
+        self.show_view(page, "today")
+        self.assertEqual(len([box for box in page.main.selectbox if box.key.startswith("status_")]), 2)
+        self.show_view(page, "applied")
+        self.assertIn("not applied anywhere yet", page.info[0].value)  # a friendly empty view
 
     def test_archive(self):
         self.add(1)
         self.add(2)
         page = self.open()
-        self.assertEqual([box.label for box in page.expander if box.label.startswith("🗄️")], ["🗄️ Archived (0)"])
+        label = page.segmented_control(key="view").format_func
+        self.assertEqual(label("archived"), "🗄️ Archived (0)")
         self.assertNotIn("problem", page.multiselect(key="statuses").options)
         page.selectbox(key="status_1").select("problem").run()
         self.assertFalse(page.exception)
         self.assertEqual(self.status(), "problem")
         page = self.open()
-        archive = next(box for box in page.expander if box.label.startswith("🗄️"))
-        self.assertEqual(archive.label, "🗄️ Archived (1)")
-        self.assertEqual([box.key for box in page.selectbox if box.key.startswith("status_")], ["status_2", "status_1"])
+        self.assertEqual(page.segmented_control(key="view").format_func("archived"), "🗄️ Archived (1)")
+        self.assertEqual([box.key for box in page.main.selectbox if box.key.startswith("status_")], ["status_2"])
+        self.show_view(page, "archived")
+        self.assertEqual([box.key for box in page.main.selectbox if box.key.startswith("status_")], ["status_1"])
         page.text_input(key="note_1").input("The   link is broken").run()
         db = database.connect()
         self.assertEqual(db.execute("SELECT status_note FROM jobs WHERE id = 1").fetchone()[0], "The link is broken")
         db.close()
-        page = self.open()
+        page = self.show_view(self.open(), "archived")
         self.assertEqual(page.text_input(key="note_1").value, "The link is broken")
         page.selectbox(key="status_1").select("interested").run()  # back from the archive
         self.assertFalse(page.exception)
         page = self.open()
         self.assertEqual(self.status(), "interested")
-        self.assertIn("🗄️ Archived (0)", [box.label for box in page.expander])
+        self.assertEqual(page.segmented_control(key="view").format_func("archived"), "🗄️ Archived (0)")
         for status in ("not available", "not interested"):
             page.selectbox(key="status_1").select(status).run()
             self.assertEqual(self.status(), status)
-            page = self.open()
-            self.assertIn("🗄️ Archived (1)", [box.label for box in page.expander])
+            page = self.show_view(self.open(), "archived")
             self.assertNotIn("note_1", [box.key for box in page.text_input])  # a note only for "problem"
+            page.selectbox(key="status_1").select("new").run()
+            page = self.open()
 
     def test_old_database_gets_the_note_column(self):
         db = database.connect()
@@ -393,22 +440,26 @@ class Page(unittest.TestCase):
         db.close()
         with patch("gmail.can_read", return_value=True), patch("gmail.connected", return_value="sam@example.com"):
             page = self.open()
-            replies = next(box for box in page.expander if box.label.startswith("📬"))
-            self.assertEqual(replies.label, "📬 Replies: 0 important · ✅ 1 confirmation")
-            self.assertFalse(replies.proto.expanded)  # closed when nothing needs you
-            self.assertIn("Show confirmations and other emails (1)", [box.label for box in replies.expander])
-            self.assertIn("No interview invitations", replies.caption[0].value)
+            self.assertFalse(any(box.label.startswith("📬") for box in page.expander))  # replies have their own view
+            self.assertEqual(page.segmented_control(key="view").format_func("replies"), "Replies & interviews (0)")
+            self.assertEqual(page.metric[3].value, "0")  # confirmations do not count
+            self.show_view(page, "replies")
+            self.assertIn("**📬 Replies: 0 important · ✅ 1 confirmation**", [text.value for text in page.main.markdown])
+            self.assertIn("Show confirmations and other emails (1)", [box.label for box in page.expander])
+            self.assertTrue(any("No interview invitations" in text.value for text in page.caption))
             self.show_status(page, "applied")
             self.assertEqual(page.selectbox(key="status_1").format_func("applied"), "📨 applied – confirmed")
             self.assertEqual(page.selectbox(key="status_2").format_func("applied"), "📨 applied, waiting")
+            self.assertTrue(any("applied – confirmed" in text.value for text in page.markdown))  # the green badge
 
             db = database.connect()
             inbox._store(db, {**mail, "message_id": "q1", "subject": "Frage"}, 2, "question", True)
             db.close()
             page = self.open()
-            replies = next(box for box in page.expander if box.label.startswith("📬"))
-            self.assertEqual(replies.label, "📬 Replies: 1 important · 🔴 1 new · ✅ 1 confirmation")
-            self.assertFalse(replies.proto.expanded)
+            self.assertEqual(page.segmented_control(key="view").format_func("replies"), "Replies & interviews (0) 🔴")
+            self.assertEqual((page.metric[3].label, page.metric[3].value), ("🔴 Important replies", "1"))
+            self.show_view(page, "replies")
+            self.assertIn("**📬 Replies: 1 important · 🔴 1 new · ✅ 1 confirmation**", [text.value for text in page.main.markdown])
 
     def test_autopilot(self):
         with patch("autopilot._powershell") as powershell:
@@ -428,7 +479,7 @@ class Page(unittest.TestCase):
         job = dict(db.execute("SELECT * FROM jobs WHERE id = 1").fetchone())
         applications.record(db, job, None, now=datetime.now() - timedelta(days=20))
         db.close()
-        page = self.open()
+        page = self.show_view(self.open(), "applied")
         self.assertTrue(any("No answer for 14 days" in box.label for box in page.expander))
         page.button(key="asked_1").click().run()
         self.assertFalse(page.exception)
@@ -520,8 +571,8 @@ class Page(unittest.TestCase):
         self.assertEqual(len(page.main.selectbox), 25)
         next(b for b in page.button if b.label.startswith("Show more")).click().run()
         self.assertEqual(len(page.main.selectbox), 30)
-        page.multiselect(key="statuses").select("applied").run()
-        self.assertEqual(page.subheader[0].value, "0 jobs")
+        self.show_status(page, "applied")
+        self.assertEqual(page.info[0].value, "No job matches these filters.")
 
 
 if __name__ == "__main__":

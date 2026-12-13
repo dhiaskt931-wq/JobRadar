@@ -2,8 +2,8 @@
 import os
 import subprocess
 import sys
-from collections import Counter
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 import streamlit as st
@@ -15,8 +15,8 @@ import applications
 import apply_routes
 import database
 from app import add_job, apply_view, autopilot_view, draft_view, inbox_view, reminder_view
-from app.filters import (PAY, PLACES, WORKING_TIMES, confirmed_jobs, default_jobs, escape, filter_jobs, is_archived,
-                         job_label, place, readable, sources)
+from app.filters import (PAY, PLACES, VIEWS, WORKING_TIMES, confirmed_jobs, escape, filter_jobs, job_label, place,
+                         readable, sort_into_views, sources, waiting_important)
 from collectors import jsearch
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
@@ -27,6 +27,17 @@ STATUS_LABELS = {"applied": "applied, waiting", "confirmed": "applied – confir
 STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "interview": "💬", "rejected": "❌",
                 "not available": "🚫", "problem": "⚠️", "not interested": "🙅"}
 LISTED = [status for status in database.STATUSES if status not in database.ARCHIVED]
+# One colour per status, everywhere on the page
+STATUS_COLORS = {"new": "blue", "interested": "violet", "applied": "orange", "confirmed": "green", "interview": "green",
+                 "rejected": "red", **{status: "gray" for status in database.ARCHIVED}}
+EMPTY = {
+    "open": "🎉 Nothing left to look at. Click \"Collect new jobs\" or check back tomorrow.",
+    "today": "No new jobs today yet. The autopilot or \"Collect new jobs\" brings new ones.",
+    "ready": "No CV is ready yet. Open a job and click \"Generate CV\", or \"Make CVs\" for the best ones.",
+    "applied": "You have not applied anywhere yet. Open \"Ready to apply\" to start.",
+    "replies": "No interview invitations or questions yet. Good luck!",
+    "all": "No job matches these filters.",
+}
 
 
 def load_jobs(profile):
@@ -100,67 +111,129 @@ def save_note(job_id):
     st.toast("Note saved", icon="📝")
 
 
-def show_filters(jobs, hidden, drafts):
-    """Draw the sidebar and return the jobs that match it."""
+def show_summary(views, replies, log, limit):
+    """Four numbers at the top: what needs you today."""
+    columns = st.columns(4)
+    important = len(waiting_important(replies))
+    columns[0].metric("✨ New since your last visit", sum(job["is_new"] for job in views["open"]), border=True)
+    columns[1].metric("📄 Ready to apply", len(views["ready"]), border=True)
+    columns[2].metric("📨 Applied today", f"{applications.sent_today(log)} of {limit}", border=True)
+    columns[3].metric("🔴 Important replies" if important else "📬 Important replies", important, border=True,
+                      help="Interview invitations, questions, and emails JobRadar is not sure about. "
+                           "Confirmations are not counted.")
+
+
+def show_filters(jobs, hidden):
+    """Draw the sidebar. Returns (jobs, a function that filters a list of jobs)."""
     side = st.sidebar
     side.header("Filters")
-    if hidden and side.toggle(f"Include {len(hidden)} full-time internships", key="full_time"):
-        jobs = jobs + hidden
     search = side.text_input("Search", placeholder="e.g. Python", key="search")
     min_stars = side.select_slider("Minimum stars", options=[1, 2, 3, 4, 5], value=1, key="min_stars")
-    new_only = side.toggle("✨ New since last visit only", key="new_only")
     sports_only = side.toggle("⚽ Football / sports-tech only", key="sports_only")
-    if side.toggle("📄 CV ready only", key="cv_only"):
-        jobs = [job for job in jobs if drafts.get(job["id"], {}).get("state") == "ready"]
-    chosen = {
-        "routes": side.multiselect("How to apply", apply_routes.ROUTES, key="routes"),
-        "statuses": side.multiselect("Status", LISTED, key="statuses"),
-        "places": side.multiselect("Location", PLACES, key="places"),
-        "job_types": side.multiselect("Job type", sorted({job_label(job) for job in jobs}), key="job_types"),
-        "pay": side.multiselect("Pay", PAY, key="pay"),
-        "working_times": side.multiselect("Part-time / full-time", WORKING_TIMES, key="working_times"),
-        "sources": side.multiselect("Source", sorted({s for job in jobs for s in sources(job)}), key="sources"),
-    }
-    side.caption("An empty filter shows everything. Without a status, only jobs you have not applied to.")
-    shown = default_jobs(jobs, chosen["statuses"])
-    put_away = sum(not is_archived(job) for job in jobs) - len(shown)
-    return filter_jobs(shown, min_stars, search, sports_only, new_only, **chosen), put_away
+    job_types = side.multiselect("Job type", sorted({job_label(job) for job in jobs + hidden}), key="job_types")
+    with side.expander("More filters"):
+        if hidden and st.toggle(f"Include {len(hidden)} full-time internships", key="full_time"):
+            jobs = jobs + hidden
+        new_only = st.toggle("✨ New since last visit only", key="new_only")
+        chosen = {
+            "routes": st.multiselect("How to apply", apply_routes.ROUTES, key="routes"),
+            "statuses": st.multiselect("Status (in \"All jobs\")", LISTED, key="statuses"),
+            "places": st.multiselect("Location", PLACES, key="places"),
+            "pay": st.multiselect("Pay", PAY, key="pay"),
+            "working_times": st.multiselect("Part-time / full-time", WORKING_TIMES, key="working_times"),
+            "sources": st.multiselect("Source", sorted({s for job in jobs for s in sources(job)}), key="sources"),
+        }
+        st.caption("An empty filter shows everything.")
+
+    def apply(view_jobs, view):
+        wanted = {**chosen, "job_types": job_types, "statuses": chosen["statuses"] if view == "all" else []}
+        return filter_jobs(view_jobs, min_stars, search, sports_only, new_only, **wanted)
+    return jobs, apply
+
+
+def show_tools(profile):
+    """Settings that are needed rarely, at the bottom of the sidebar."""
+    with st.sidebar:
+        st.divider()
+        st.subheader("Tools")
+        apply_view.show_gmail()
+        autopilot_view.show(profile["drafts"]["max_per_run"])
+        with st.expander("⚽ Career pages to check yourself"):
+            for link in profile["watchlist"]["links"]:
+                st.markdown(f"[{escape(link['name'])}]({link['url']})")
+
+
+def choose_view(counts, important):
+    def label(view):
+        mark = " 🔴" if view == "replies" and important else ""
+        return f"{VIEWS[view]} ({counts[view]}){mark}"
+    view = st.segmented_control("Show", list(VIEWS), format_func=label, key="view", default="open",
+                                label_visibility="collapsed")
+    return view or "open"  # clicking the chosen view again would leave nothing chosen
+
+
+def show_jobs(view, jobs, drafts, log, limit, confirmed):
+    if not jobs:
+        st.info(EMPTY.get(view, "Nothing here."))
+        return
+    shown = st.session_state.setdefault(f"limit_{view}", PAGE_SIZE)
+    for job in jobs[:shown]:
+        show_job(job, drafts.get(job["id"]), log, limit, confirmed)
+    if len(jobs) > shown and st.button(f"Show more ({len(jobs) - shown} left)", key=f"more_{view}"):
+        st.session_state[f"limit_{view}"] += PAGE_SIZE
+        st.rerun()
+
+
+def status_name(job, confirmed):
+    return "confirmed" if job["status"] == "applied" and job["id"] in confirmed else job["status"]
+
+
+def badges(job, confirmed):
+    status = status_name(job, confirmed)
+    items = [f":{STATUS_COLORS[status]}-badge[{STATUS_ICONS[job['status']]} {escape(STATUS_LABELS.get(status, status))}]",
+             f":violet-badge[{escape(job_label(job))}]"]
+    if job["work_mode"] in ("remote", "hybrid"):
+        items.append(f":blue-badge[{job['work_mode']}]")
+    if job["sports"]:
+        items.append(":orange-badge[⚽ football]")
+    color = ROUTE_COLORS.get(job["route"]["route"], "blue") if job["route"] else "gray"
+    items.append(f":{color}-badge[Apply via: {escape(apply_routes.label(job['route']))}]")
+    items += [f":gray-badge[{escape(source)}]" for source in sources(job)[:2]]
+    return " ".join(items)
 
 
 def show_job(job, draft, log, limit, confirmed=frozenset()):
+    """A compact card: stars, title, company, place and badges. Everything else is in "Details"."""
     with st.container(border=True):
-        left, right = st.columns([4, 1], vertical_alignment="top")
-        badge = ("✨ NEW " if job["is_new"] else "") + ("⚽ " if job["sports"] else "")
-        left.markdown(f":orange[{'★' * job['stars']}]:gray[{'☆' * (5 - job['stars'])}] "
-                      f"**{badge}{escape(job['title'])}**")
-        facts = [job["company"], "NOT IN BERLIN" if place(job) == "Outside Berlin" else "",
-                 job["location"], job["work_mode"] if job["work_mode"] != "unknown" else "",
-                 job_label(job), job["working_time"] or "hours not stated", job["pay"] or job["paid"]]
-        left.markdown(escape(" · ".join(f for f in facts if f and f != "unknown")))
-        left.caption(f"Why: {escape(job['reason'])}")
-        color = ROUTE_COLORS.get(job["route"]["route"], "blue") if job["route"] else "gray"
-        left.markdown(f":{color}-badge[Apply via: {escape(apply_routes.label(job['route']))}]")
+        left, right = st.columns([3, 1], vertical_alignment="top")
+        new = "✨ NEW " if job["is_new"] else ""
+        left.markdown(f":orange[{'★' * job['stars']}]:gray[{'☆' * (5 - job['stars'])}] **{new}{escape(job['title'])}**")
+        place_text = [job["company"], job["location"], "NOT IN BERLIN" if place(job) == "Outside Berlin" else ""]
+        left.markdown(escape(" · ".join(part for part in place_text if part)))
+        left.markdown(badges(job, confirmed))
 
         key = f"status_{job['id']}"
         if key not in st.session_state:
             st.session_state[key] = job["status"]
+
         def status_label(status):
             name = "confirmed" if status == "applied" and job["id"] in confirmed else status
             return f"{STATUS_ICONS[status]} {STATUS_LABELS.get(name, name)}"
         right.selectbox("Status", database.STATUSES, key=key, on_change=save_status, args=(job["id"],),
-                        format_func=status_label,
-                        label_visibility="collapsed")
+                        format_func=status_label, label_visibility="collapsed")
+        apply_view.show_button(right, job, draft, log, limit)
+        draft_view.show_button(right, job, draft)
         if job["url"].startswith(("https://", "http://")):
             right.link_button("Open job ↗", job["url"], width="stretch")
-        draft_view.show_button(right, job, draft)
-        apply_view.show_button(right, job, draft, log, limit)
 
         with left.expander("Details"):
             show_details(job)
 
 
 def show_details(job):
+    st.caption(f"Why {job['stars']} stars: {escape(job['reason'])}")
     details = {
+        "Hours": job["working_time"] or "not stated", "Pay": job["pay"] or job["paid"],
         "Field": job["field"], "Hours": format_hours(job["hours"]) if job["hours"] else "",
         "Start": job["start_date"], "Duration": job["duration"],
         "German needed": job["german"], "Ad language": "English" if job["english"] else "German",
@@ -170,6 +243,31 @@ def show_details(job):
     st.markdown("  \n".join(f"**{name}:** {escape(value or 'not stated')}" for name, value in details.items()))
     st.divider()
     st.markdown(readable(job["description"]) or "No description available.")
+
+
+def show_archive(jobs):
+    """Jobs that are gone, have a problem, or that you skipped. Change the status to bring one back."""
+    if not jobs:
+        st.info("Nothing here. Choose \"not available\", \"problem\" or \"not interested\" as the status of a job "
+                "to move it here.")
+    for job in jobs:
+        with st.container(border=True):
+            left, right = st.columns([4, 1], vertical_alignment="center")
+            left.markdown(f"**{escape(job['title'])}** · {escape(job['company'])}")
+            if job["status"] == "problem":
+                key = f"note_{job['id']}"
+                st.session_state.setdefault(key, job["status_note"])
+                left.text_input("What is wrong? (optional)", key=key, on_change=save_note, args=(job["id"],),
+                                max_chars=300, placeholder="e.g. the link is broken, the pay is wrong")
+            elif job["status_note"]:
+                left.caption(f"Note: {escape(job['status_note'])}")
+            if job["url"].startswith(("https://", "http://")):
+                left.markdown(f"[Open job ↗]({job['url']})")
+            key = f"status_{job['id']}"
+            st.session_state.setdefault(key, job["status"])
+            right.selectbox("Status", database.STATUSES, key=key, on_change=save_status, args=(job["id"],),
+                            format_func=lambda status: f"{STATUS_ICONS[status]} {status}",
+                            help="Choose another status to bring the job back")
 
 
 def main():
@@ -185,71 +283,40 @@ def main():
     inbox_view.watch()
     jobs, hidden, last_collected = load_jobs(profile)
     hidden = [job for job in hidden if job["hidden"] == "full-time"]
-    drafts = draft_view.load()
+    drafts, log, replies = draft_view.load(), apply_view.load(), inbox_view.load()
+    limit, confirmed = profile["applications"]["daily_limit"], confirmed_jobs(replies)
     show_collect_button(jobs, last_collected, profile)
+    apply_view.show_email_result()
     draft_view.show_progress(drafts)
+    jobs, apply = show_filters(jobs, hidden)
+    show_tools(profile)
+    views = sort_into_views(jobs, drafts, date.today().isoformat())
+    show_summary(views, replies, log, limit)
     add_job.show(profile, jobs)
-    log = apply_view.load()
-    apply_view.show_list(log)
-    apply_view.show_gmail()
-    autopilot_view.show(profile["drafts"]["max_per_run"])
-    replies = inbox_view.load()
-    inbox_view.show(replies)
-    reminder_view.show(profile["applications"]["follow_up_days"])
     if not jobs and not hidden:
         st.info("No jobs yet. Click the button above to collect some.")
         return
 
-    # Hidden jobs only count once you have given them a status
-    counts = Counter(job["status"] for job in jobs + [job for job in hidden if job["status"] != "new"])
-    for column, status in zip(st.columns(len(LISTED) + 1), LISTED):
-        column.metric(f"{STATUS_ICONS[status]} {STATUS_LABELS.get(status, status)}", counts[status])
-    st.columns(len(LISTED) + 1)[-1].metric("🗄️ archived", sum(counts[status] for status in database.ARCHIVED))
+    # Archived jobs and hidden full-time internships with a status belong in their views too
+    archived = [job for job in hidden if job["status"] in database.ARCHIVED and job not in jobs]
+    views["archived"] += archived
+    shown = {view: apply(view_jobs, view) for view, view_jobs in views.items() if view != "archived"}
+    shown["archived"] = views["archived"]
+    view = choose_view({name: len(view_jobs) for name, view_jobs in shown.items()}, len(waiting_important(replies)))
 
-    shown, put_away = show_filters(jobs, hidden, drafts)
-    with st.sidebar.expander("Career pages to check yourself"):
-        for link in profile["watchlist"]["links"]:
-            st.markdown(f"[{escape(link['name'])}]({link['url']})")
-
-    st.subheader(f"{len(shown)} jobs")
-    if put_away:
-        st.caption(f"{put_away} jobs you applied to, were invited for or were rejected from are not in this list. "
-                   "Choose them under \"Status\" in the sidebar.")
-    if not shown:
-        st.info("No job matches these filters.")
-    limit = st.session_state.setdefault("limit", PAGE_SIZE)
-    for job in shown[:limit]:
-        show_job(job, drafts.get(job["id"]), log, profile["applications"]["daily_limit"], confirmed_jobs(replies))
-    if len(shown) > limit and st.button(f"Show more ({len(shown) - limit} left)"):
-        st.session_state["limit"] += PAGE_SIZE
-        st.rerun()
-    show_archive([job for job in jobs + hidden if is_archived(job)])
-
-
-def show_archive(jobs):
-    """Jobs that are gone, have a problem, or that you skipped. Change the status to bring one back."""
-    with st.expander(f"🗄️ Archived ({len(jobs)})"):
-        if not jobs:
-            st.caption("Nothing here. Choose \"not available\", \"problem\" or \"not interested\" as the status of a job "
-                       "to move it here.")
-        for job in jobs:
-            with st.container(border=True):
-                left, right = st.columns([4, 1], vertical_alignment="center")
-                left.markdown(f"**{escape(job['title'])}** · {escape(job['company'])}")
-                if job["status"] == "problem":
-                    key = f"note_{job['id']}"
-                    st.session_state.setdefault(key, job["status_note"])
-                    left.text_input("What is wrong? (optional)", key=key, on_change=save_note, args=(job["id"],),
-                                    max_chars=300, placeholder="e.g. the link is broken, the pay is wrong")
-                elif job["status_note"]:
-                    left.caption(f"Note: {escape(job['status_note'])}")
-                if job["url"].startswith(("https://", "http://")):
-                    left.markdown(f"[Open job ↗]({job['url']})")
-                key = f"status_{job['id']}"
-                st.session_state.setdefault(key, job["status"])
-                right.selectbox("Status", database.STATUSES, key=key, on_change=save_status, args=(job["id"],),
-                                format_func=lambda status: f"{STATUS_ICONS[status]} {status}",
-                                help="Choose another status to bring the job back")
+    if view == "applied":
+        reminder_view.show(profile["applications"]["follow_up_days"])
+        apply_view.show_list(log)
+    if view == "replies":
+        inbox_view.show(replies)
+        st.subheader(f"💬 Interviews ({len(shown['replies'])})")
+    if view == "archived":
+        show_archive(shown["archived"])
+        return
+    show_jobs(view, shown[view], drafts, log, limit, confirmed)
+    if view == "applied" and shown["rejected"]:
+        with st.expander(f"❌ Rejected ({len(shown['rejected'])})"):
+            show_jobs("rejected", shown["rejected"], drafts, log, limit, confirmed)
 
 
 main()

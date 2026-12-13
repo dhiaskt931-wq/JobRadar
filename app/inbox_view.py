@@ -57,7 +57,8 @@ def show(replies):
     label += f" · {len(rejections)} rejection{'s' * (len(rejections) != 1)}" if rejections else ""
     confirmations = sum(reply["kind"] == "confirmation" for reply in quiet)
     label += f" · ✅ {confirmations} confirmation{'s' * (confirmations != 1)}" if confirmations else ""
-    with st.expander(label):  # always closed: the red mark shows when something needs you
+    st.markdown(f"**{label}**")
+    with st.container():  # shown only in "Replies & interviews"
         if st.button("Check for replies now", key="check_inbox"):
             if check():
                 st.rerun()
