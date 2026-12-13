@@ -19,7 +19,7 @@ import requests
 
 from collectors import bundesagentur, page
 
-EMAIL, LINKEDIN, PORTAL = "email", "LinkedIn", "other portal"
+EMAIL, LINKEDIN, PORTAL = "email", "LinkedIn (manual)", "other portal"  # LinkedIn: the application kit
 ROUTES = [EMAIL, "Personio", "Greenhouse", "Lever", PORTAL, LINKEDIN]
 FORMS = {"Personio": r"\.jobs\.personio\.(de|com)$", "Greenhouse": r"(^|\.)greenhouse\.io$", "Lever": r"(^|\.)lever\.co$"}
 PORTALS = {"softgarden": "softgarden", "ashbyhq": "Ashby", "smartrecruiters": "SmartRecruiters",
@@ -124,6 +124,11 @@ def find_apply_link(content, url):
     return ""
 
 
+def company_links(text):
+    """The company's own application page that the JSearch collector found for a LinkedIn job."""
+    return [match.rstrip(".,;)") for match in re.findall(r"^Apply on the company website: (https://\S+)$", text or "", re.MULTILINE)]
+
+
 def _start_link(source, source_id, url):
     """The best address to start from. Returns "" if the source has no own application page."""
     if source == "bundesagentur":
@@ -139,6 +144,7 @@ def detect(job, sources):
     if email:
         return {"route": EMAIL, "target": job["url"], "email": email, "contact": contact}
     links = [link for link in links_in(job["description"]) if route_of(link) in FORMS]
+    links += company_links(job["description"])
     best = None
     for start in links + [_start_link(source["source"], source["source_id"], source["url"]) for source in sources]:
         if not start:

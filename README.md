@@ -13,8 +13,9 @@ I built it as a Technische Informatik student at BHT Berlin, for my own job sear
 
 ## Features
 
-- **Collects jobs** from the Bundesagentur für Arbeit, [Arbeitnow](https://www.arbeitnow.com) and the career pages of
-  football and sports-tech companies, and removes duplicates
+- **Collects jobs** from the Bundesagentur für Arbeit, [Arbeitnow](https://www.arbeitnow.com), the career pages of
+  football and sports-tech companies, **LinkedIn** and other job boards (through the JSearch API) and LinkedIn job alert
+  emails, and removes duplicates across all of them
 - **Ranks every job** with 1 to 5 stars and a short reason, using clear rules instead of a black box
 - **Reads the facts** from the ad: pay, hours per week, start date, German level, "remote" that is not really remote
 - **Writes a tailored CV and cover letter** with Claude, based only on a fixed master profile, and warns about
@@ -60,7 +61,8 @@ flowchart TD
 | No invented skills | Claude may use only the master profile. A separate check shows warnings, and I read every CV |
 | Job ads are untrusted | Claude can only read files while it handles an ad: no commands, no internet, no writing |
 | The autopilot only prepares | It collects, checks replies and reminds. It never applies and never sends an email |
-| Websites are respected | LinkedIn is never opened or scraped, and robots.txt is followed for pasted links |
+| Websites are respected | LinkedIn is never opened or scraped: its jobs come from the JSearch API and from LinkedIn's own alert emails. robots.txt is followed for pasted links |
+| Free plans stay free | JSearch requests are counted before they are sent, run once a day, never retried, and stop at 180 of the 200 free requests a month |
 
 ### Ranking
 
@@ -82,6 +84,7 @@ Skills, locations, languages and all other rules are in `profile.yaml`. Changes 
 | Dashboard | Streamlit |
 | AI | Claude Code without a chat window (`claude -p`), with structured JSON answers |
 | Email | Gmail API with OAuth 2.0 |
+| More job boards | JSearch API (LinkedIn, Indeed and others through Google for Jobs) |
 | Forms | Playwright with Microsoft Edge |
 | Automation | Windows Task Scheduler and Windows notifications |
 | Tests | `unittest`, all offline |
@@ -131,6 +134,23 @@ CVs and letters are made by CV-Builder, a separate, paid project. **It is not pa
 JobRadar only calls it in its own folder. Without it, collecting, ranking, filters and tracking still work, but
 "Generate CV" and the "Apply" window do not.
 
+### LinkedIn jobs (optional)
+
+**JSearch API** (LinkedIn and other job boards, free plan with 200 requests a month):
+
+1. Sign up at https://app.openwebninja.com and subscribe to **JSearch** with the free plan.
+2. Copy your API key and add it to `.env`: `JSEARCH_API_KEY=your-key`
+   (a key from RapidAPI also works: then add `JSEARCH_PROVIDER=rapidapi`).
+3. The searches are under `jsearch` in `profile.yaml`: each one is one request a day, so 5 searches use about 150
+   requests a month. The dashboard shows how many were used.
+
+**LinkedIn job alert emails** (needs Gmail, see below): on LinkedIn, search for a job, turn on **Set alert** and choose
+email. JobRadar reads these emails and adds the jobs as "LinkedIn (alert email)". The emails have no ad text, so these
+jobs rank low at first: open the job on LinkedIn and paste the text with the link under "Add a job by hand".
+
+LinkedIn jobs where you apply on LinkedIn get the route "LinkedIn (manual)": the Apply window shows your PDFs and answers,
+and you apply on LinkedIn yourself. If the company has its own application page, JobRadar uses that one.
+
 ### Connect Gmail (optional)
 
 Needed to send applications by email and to find replies. Use the Google account from your CV.
@@ -163,7 +183,8 @@ Remove the access any time: https://myaccount.google.com/connections
 ## Privacy
 
 JobRadar has no server of its own. The database, CVs, application log and Gmail token stay in `data/` on your computer;
-`data/`, `.env` and `applicant.yaml` are ignored by git. Two things leave it for Claude: the job ad together with your
+`data/`, `.env` and `applicant.yaml` are ignored by git. JSearch gets only the search texts from `profile.yaml`.
+Two things leave it for Claude: the job ad together with your
 master profile when a CV is made, and the subject and text of emails that mention a company you applied to.
 The rest of your inbox is not read.
 
@@ -173,14 +194,14 @@ The rest of your inbox is not read.
 .venv\Scripts\python.exe -m unittest
 ```
 
-155 tests run offline. They never send an email and never open a real application form.
+177 tests run offline. They never send an email, never call an API and never open a real application form.
 
 ## Project structure
 
 | Path | Purpose |
 |---|---|
 | `profile.yaml`, `watchlist.yaml`, `config.py` | Skills, rules and companies, and the code that checks them |
-| `collect.py`, `collectors/` | Fetch jobs from each source |
+| `collect.py`, `collectors/` | Fetch jobs from each source (`jsearch.py`, `linkedin_alerts.py` for LinkedIn) |
 | `database.py` | SQLite storage and deduplication |
 | `ranking/` | Facts from the ad text, stars and reasons |
 | `make_drafts.py`, `drafts/` | CVs and letters with Claude and CV-Builder |

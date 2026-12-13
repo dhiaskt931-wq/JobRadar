@@ -13,12 +13,12 @@ import requests
 
 import apply_routes
 import database
-from collectors import arbeitnow, bundesagentur, watchlist
+from collectors import arbeitnow, bundesagentur, jsearch, linkedin_alerts, watchlist
 from collectors.common import detect_working_time
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
 
-COLLECTORS = [watchlist, bundesagentur, arbeitnow]
+COLLECTORS = [watchlist, bundesagentur, arbeitnow, jsearch, linkedin_alerts]
 
 
 def run_collectors(db, profile):

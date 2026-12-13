@@ -152,6 +152,19 @@ drafts:
   max_per_run: 15      # protects my Claude usage limits; the rest waits for the next run
   model: sonnet        # sonnet uses less of my limits than opus
 
+# LinkedIn and other job boards through the JSearch API. The key is in .env (JSEARCH_API_KEY).
+# Every search is one request. The free plan has 200 a month; the searches run once a day.
+# Use 2 or 3 general words: "Werkstudent Informatik Berlin" finds jobs, "Werkstudent Python Berlin" found none.
+# Your rules then drop the jobs that do not fit, and the ranking looks for your skills.
+jsearch:
+  monthly_limit: 180   # JobRadar stops here, so the free plan is never used up
+  searches:
+    - Werkstudent Informatik Berlin
+    - Working Student IT Berlin
+    - Working Student Software Berlin
+    - Praktikum Informatik Berlin
+    - Werkstudent Informatik remote
+
 applications:
   daily_limit: 20      # most applications per day
   follow_up_days: 14   # remind me if a company has not answered after this many days

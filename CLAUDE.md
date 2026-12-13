@@ -4,7 +4,7 @@ Personal tool for a 2nd-semester Technische Informatik student at BHT Berlin.
 It finds Werkstudent jobs and internships, ranks them by the rules below, and
 tracks applications in a dashboard.
 
-**v1 (milestones 1-7) and v2 (milestones 8-14) are done.** The dashboard is the only interface. Ranked
+**v1 (milestones 1-7), v2 (milestones 8-14) and milestone 15 (LinkedIn) are done.** The dashboard is the only interface. Ranked
 jobs already have a tailored CV and cover letter; the user checks the preview and
 clicks Apply; replies update the status. Keep it simple and solid.
 
@@ -48,8 +48,12 @@ clicks Apply; replies update the status. Keep it simple and solid.
   list, verify each careers URL works, and get the user's confirmation BEFORE
   using it. The list in `watchlist.yaml` was confirmed on 2026-12-10; ask before
   adding companies.
-- LinkedIn: NEVER scrape it (violates their terms). v1: only the manual
-  "Add job" feature. v2: import LinkedIn job alert emails via Gmail.
+- LinkedIn: NEVER scrape it or open it with a program (violates their terms). Only: the manual
+  "Add job" feature, the JSearch API (`collectors/jsearch.py`, source "LinkedIn (API)", other boards
+  "JSearch (<board>)") and LinkedIn job alert emails via Gmail (`collectors/linkedin_alerts.py`, source
+  "LinkedIn (alert email)"). Tools that read LinkedIn directly (e.g. agent-reach) were rejected on 2026-12-13.
+- JSearch free plan: 200 requests a month. Count every request BEFORE sending it, never retry, run once a
+  day, stop at `jsearch.monthly_limit` (180). Tests must replace `requests.get`; never spend real requests in tests.
 
 ## Tech
 - Python, SQLite, Streamlit
@@ -122,6 +126,8 @@ clicks Apply; replies update the status. Keep it simple and solid.
     rejection / interview / question), update the status, Windows notification.
 13. Daily autopilot with Windows Task Scheduler: collection + auto drafts.
 14. Bonus: follow-up reminders after 14 days without a reply.
+15. LinkedIn jobs: JSearch API and LinkedIn job alert emails as new sources, deduplicated with all others.
+    LinkedIn jobs without a company page get the route "LinkedIn (manual)" (the application kit).
 
 ## Safety rules (v2)
 - Nothing is ever sent without a preview (CV + letter + where/how) and the user's click.

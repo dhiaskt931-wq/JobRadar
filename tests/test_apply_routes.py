@@ -33,7 +33,7 @@ class Links(unittest.TestCase):
     def test_routes(self):
         for url, route in [("https://firm.jobs.personio.de/job/1", "Personio"), ("https://jobs.lever.co/firm/1", "Lever"),
                            ("https://job-boards.eu.greenhouse.io/firm/jobs/1", "Greenhouse"),
-                           ("https://firm.com/jobs?gh_jid=12", "Greenhouse"), ("https://de.linkedin.com/jobs/1", "LinkedIn"),
+                           ("https://firm.com/jobs?gh_jid=12", "Greenhouse"), ("https://de.linkedin.com/jobs/1", "LinkedIn (manual)"),
                            ("https://personio.de.evil.com/job", "other portal")]:
             self.assertEqual(apply_routes.route_of(url), route, url)
 
@@ -59,7 +59,7 @@ class Links(unittest.TestCase):
         self.assertEqual(self.follow(PageError("refused"))[0][0], "other portal")
         self.assertEqual(self.follow(url="https://jobspreader.com/x")[1], 0)
         self.assertEqual(self.follow(url="https://www.linkedin.com/jobs/view/1"),
-                         (("LinkedIn", "https://www.linkedin.com/jobs/view/1", ""), 0))
+                         (("LinkedIn (manual)", "https://www.linkedin.com/jobs/view/1", ""), 0))
 
 
 class Jobs(unittest.TestCase):

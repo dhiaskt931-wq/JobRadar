@@ -66,6 +66,9 @@ def connect(path=DB_PATH):
     db.executescript(inbox.SCHEMA)
     if "sports" not in [column["name"] for column in db.execute("PRAGMA table_info(jobs)")]:
         db.execute("ALTER TABLE jobs ADD COLUMN sports INTEGER NOT NULL DEFAULT 0")  # older database
+    with db:  # the LinkedIn route was renamed in milestone 15
+        db.execute("UPDATE routes SET route = 'LinkedIn (manual)' WHERE route = 'LinkedIn'")
+        db.execute("UPDATE applications SET route = 'LinkedIn (manual)' WHERE route = 'LinkedIn'")
     columns = [column["name"] for column in db.execute("PRAGMA table_info(applications)")]
     for name in ("followed_up_at", "reminded_at"):
         if name not in columns:

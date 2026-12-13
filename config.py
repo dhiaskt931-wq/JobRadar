@@ -79,6 +79,17 @@ def load_profile(path=PROFILE_PATH):
     if not isinstance(days, int) or days < 1:
         raise ValueError("applications: follow_up_days must be a whole number, 1 or more")
 
+    jsearch = profile.setdefault("jsearch", {})  # optional: LinkedIn and other boards through the JSearch API
+    jsearch.setdefault("monthly_limit", 180)
+    jsearch.setdefault("searches", [])
+    if not isinstance(jsearch["monthly_limit"], int) or not 0 <= jsearch["monthly_limit"] <= 200:
+        raise ValueError("jsearch: monthly_limit must be a whole number from 0 to 200 (the free plan has 200)")
+    if not isinstance(jsearch["searches"], list) or not all(isinstance(text, str) and text.strip()
+                                                             for text in jsearch["searches"]):
+        raise ValueError("jsearch: searches must be a list of search texts")
+    if len(jsearch["searches"]) > 6:
+        raise ValueError("jsearch: at most 6 searches, otherwise the 200 free requests do not last a month")
+
     return profile
 
 
@@ -113,6 +124,11 @@ def load_applicant(path=APPLICANT_PATH):
     if missing:
         raise ValueError(f"applicant.yaml: {', '.join(missing)} is missing")
     return applicant
+
+
+def env_value(name, path=ENV_PATH):
+    """A private setting from .env, or "" if it is not there."""
+    return (dotenv_values(path).get(name) or "").strip() if Path(path).is_file() else ""
 
 
 def cv_builder_path(path=ENV_PATH):

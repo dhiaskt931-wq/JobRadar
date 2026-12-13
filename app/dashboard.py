@@ -16,6 +16,7 @@ import apply_routes
 import database
 from app import add_job, apply_view, autopilot_view, draft_view, inbox_view, reminder_view
 from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
+from collectors import jsearch
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
 
@@ -64,9 +65,12 @@ def show_collect_button(jobs, last, profile):
         if draft_view.generate_best(profile):
             st.rerun()
         st.toast("No more jobs with enough stars are missing a CV")
+    with closing(database.connect()) as db:
+        requests_used = jsearch.usage_text(db, profile["jsearch"]["monthly_limit"])
     if last:
         right.caption(f"Last collected: {last[:16].replace('T', ' ')} · "
-                      f"✨ {sum(job['is_new'] for job in jobs)} new since your last visit")
+                      f"✨ {sum(job['is_new'] for job in jobs)} new since your last visit"
+                      + (f"  \n{requests_used}" if requests_used else ""))
     if "report" in st.session_state:
         worked, text = st.session_state.pop("report")
         (st.success if worked else st.warning)(
