@@ -7,7 +7,7 @@ import streamlit as st
 import database
 import gmail
 import inbox
-from app.filters import escape
+from app.filters import escape, split_replies, waiting_important
 
 EVERY = timedelta(minutes=10)
 ICONS = {inbox.CONFIRMATION: "✅", inbox.REJECTION: "❌", inbox.INTERVIEW: "🎉", inbox.QUESTION: "❓", inbox.OTHER: "✉️"}
@@ -51,20 +51,35 @@ def check():
 def show(replies):
     if not gmail.can_read():
         return
-    unread = sum(not reply["seen"] for reply in replies)
-    with st.expander(f"📬 Replies ({len(replies)})" + (f" · {unread} new" if unread else ""), expanded=bool(unread)):
+    important, rejections, quiet = split_replies(replies)
+    waiting = len(waiting_important(replies))
+    label = f"📬 Replies: {len(important)} important" + (f" · 🔴 {waiting} new" if waiting else "")
+    label += f" · {len(rejections)} rejection{'s' * (len(rejections) != 1)}" if rejections else ""
+    confirmations = sum(reply["kind"] == "confirmation" for reply in quiet)
+    label += f" · ✅ {confirmations} confirmation{'s' * (confirmations != 1)}" if confirmations else ""
+    with st.expander(label):  # always closed: the red mark shows when something needs you
         if st.button("Check for replies now", key="check_inbox"):
             if check():
                 st.rerun()
             st.caption("The check is finished.")
         if not replies:
             st.caption("No replies yet. JobRadar only looks for emails that mention a company you applied to.")
-        for reply in replies:
+        elif not important:
+            st.caption("No interview invitations or questions yet.")
+        for reply in important:
             _show_reply(reply)
+        if rejections:
+            st.markdown(f"**❌ Rejections ({len(rejections)})**")
+            for reply in rejections:
+                _show_reply(reply, small=True)
+        if quiet:
+            with st.expander(f"Show confirmations and other emails ({len(quiet)})"):
+                for reply in quiet:
+                    _show_reply(reply, small=True)
 
 
-def _show_reply(reply):
-    with st.container(border=True):
+def _show_reply(reply, small=False):
+    with st.container(border=not small):
         left, right = st.columns([4, 1])
         day = datetime.fromisoformat(reply["received_at"]).strftime("%d.%m.%Y %H:%M")
         left.markdown(f"{'' if reply['seen'] else '🔵 '}{ICONS[reply['kind']]} **{LABELS[reply['kind']].capitalize()}** · "

@@ -12,7 +12,7 @@ import database
 import gmail
 import inbox
 from app import apply_view, reminder_view
-from app.filters import escape, filter_jobs, readable
+from app.filters import confirmed_jobs, default_jobs, escape, filter_jobs, readable, split_replies, waiting_important
 from collectors.common import Job
 from collectors.page import PageError
 from config import load_applicant, load_profile
@@ -50,6 +50,28 @@ class Filters(unittest.TestCase):
         self.assertEqual(escape("![x](http://a) $5"), r"\!\[x\]\(http\://a\) \$5")
         self.assertIn("- Python", readable("## **Skills**\n* Python"))
         self.assertNotIn("**", readable("**bold**"))
+
+
+def reply(kind, certain=True, seen=False, job_id=1):
+    return {"kind": kind, "certain": certain, "seen": seen, "job_id": job_id}
+
+
+class Lists(unittest.TestCase):
+    def test_default_list_only_has_open_jobs(self):
+        jobs = [{"id": number, "status": status} for number, status in
+                enumerate(["new", "interested", "applied", "interview", "rejected"], start=1)]
+        self.assertEqual([job["id"] for job in default_jobs(jobs, [])], [1, 2])
+        self.assertEqual(default_jobs(jobs, ["applied"]), jobs)  # with a status filter, filter_jobs decides
+
+    def test_confirmations_are_not_important(self):
+        replies = [reply("confirmation"), reply("interview", job_id=2), reply("question", seen=True, job_id=3),
+                   reply("rejection", job_id=4), reply("other"), reply("confirmation", certain=False, job_id=5)]
+        important, rejections, quiet = split_replies(replies)
+        self.assertEqual([r["kind"] for r in important], ["interview", "question", "confirmation"])  # unsure: you decide
+        self.assertEqual([r["kind"] for r in rejections], ["rejection"])
+        self.assertEqual([r["kind"] for r in quiet], ["confirmation", "other"])
+        self.assertEqual(len(waiting_important(replies)), 2)  # the question is done, confirmations never count
+        self.assertEqual(confirmed_jobs(replies), {1, 5})
 
 
 class Page(unittest.TestCase):
@@ -95,6 +117,12 @@ class Page(unittest.TestCase):
         self.assertFalse(page.exception)
         return page
 
+    def show_status(self, page, *statuses):
+        """Applied, interview and rejected jobs are only listed when you choose their status."""
+        page.multiselect(key="statuses").set_value(list(statuses)).run()
+        self.assertFalse(page.exception)
+        return page
+
     def test_empty_database(self):
         self.assertIn("No jobs yet", self.open().info[0].value)
 
@@ -104,7 +132,7 @@ class Page(unittest.TestCase):
         page.selectbox(key="status_1").select("applied").run()
         self.assertFalse(page.exception)
         self.assertEqual(self.status(), "applied")
-        self.assertEqual(self.open().selectbox(key="status_1").value, "applied")
+        self.assertEqual(self.show_status(self.open(), "applied").selectbox(key="status_1").value, "applied")
 
     def test_collecting_again_keeps_the_status(self):
         self.add(1)
@@ -199,6 +227,7 @@ class Page(unittest.TestCase):
         page.button(key="applied_1").click().run()
         self.assertFalse(page.exception)
         self.assertEqual(self.status(), "applied")
+        self.show_status(page, "applied")
         self.assertIn("Applied", page.button(key="apply_1").label)
         self.assertEqual(len(list((self.folder / "sent" / "1").iterdir())), 2)
 
@@ -276,13 +305,56 @@ class Page(unittest.TestCase):
             page = self.open()
             self.assertFalse(page.exception)
             self.assertEqual((checked.call_count, notify.call_count), (1, 1))
-            self.assertEqual(page.selectbox(key="status_1").value, "interview")
+            self.assertEqual(self.show_status(page, "interview").selectbox(key="status_1").value, "interview")
             self.assertIn("evil.com", page.text[0].value)  # plain text, not a picture or link
             page.selectbox(key="kind_m1").select("rejection").run()
             page.button(key="correct_m1").click().run()
             self.assertFalse(page.exception)
             self.assertEqual(self.status(), "rejected")
             self.assertEqual(checked.call_count, 1)
+
+    def test_applied_jobs_have_their_own_place(self):
+        for number in (1, 2, 3):
+            self.add(number)
+        db = database.connect()
+        with db:
+            db.execute("UPDATE jobs SET status = 'applied' WHERE id = 2")
+            db.execute("UPDATE jobs SET status = 'rejected' WHERE id = 3")
+        db.close()
+        page = self.open()
+        self.assertEqual([box.key for box in page.selectbox if box.key.startswith("status_")], ["status_1"])
+        self.assertTrue(any("2 jobs you applied to" in text.value for text in page.caption))
+        self.show_status(page, "applied", "rejected")
+        self.assertEqual(sorted(box.key for box in page.selectbox if box.key.startswith("status_")), ["status_2", "status_3"])
+
+    def test_confirmations_stay_quiet(self):
+        self.add(1)
+        self.add(2)
+        db = database.connect()
+        for number in (1, 2):
+            applications.record(db, dict(db.execute("SELECT * FROM jobs WHERE id = ?", (number,)).fetchone()), None)
+        mail = {"thread_id": "t", "sender": "HR", "address": "hr@firm.de", "text": "Danke", "received_at": "2027-01-02T10:00:00"}
+        inbox._store(db, {**mail, "message_id": "c1", "subject": "Eingangsbestätigung"}, 1, "confirmation", True)
+        database.save_setting(db, "inbox_checked", datetime.now().isoformat())
+        db.close()
+        with patch("gmail.can_read", return_value=True), patch("gmail.connected", return_value="sam@example.com"):
+            page = self.open()
+            replies = next(box for box in page.expander if box.label.startswith("📬"))
+            self.assertEqual(replies.label, "📬 Replies: 0 important · ✅ 1 confirmation")
+            self.assertFalse(replies.proto.expanded)  # closed when nothing needs you
+            self.assertIn("Show confirmations and other emails (1)", [box.label for box in replies.expander])
+            self.assertIn("No interview invitations", replies.caption[0].value)
+            self.show_status(page, "applied")
+            self.assertEqual(page.selectbox(key="status_1").format_func("applied"), "📨 applied – confirmed")
+            self.assertEqual(page.selectbox(key="status_2").format_func("applied"), "📨 applied, waiting")
+
+            db = database.connect()
+            inbox._store(db, {**mail, "message_id": "q1", "subject": "Frage"}, 2, "question", True)
+            db.close()
+            page = self.open()
+            replies = next(box for box in page.expander if box.label.startswith("📬"))
+            self.assertEqual(replies.label, "📬 Replies: 1 important · 🔴 1 new · ✅ 1 confirmation")
+            self.assertFalse(replies.proto.expanded)
 
     def test_autopilot(self):
         with patch("autopilot._powershell") as powershell:

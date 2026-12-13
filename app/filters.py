@@ -4,6 +4,8 @@ import re
 WORKING_TIMES = ["part-time", "full-time", "not stated"]
 PLACES = ["Berlin", "Remote", "Outside Berlin"]
 PAY = ["paid", "unpaid", "not stated"]
+OPEN = ("new", "interested")  # jobs you have not acted on yet
+IMPORTANT = ("interview", "question")
 
 
 def job_label(job):
@@ -52,6 +54,38 @@ def filter_jobs(jobs, min_stars=1, search="", sports_only=False, new_only=False,
                         for name, wanted in chosen.items())):
             result.append(job)
     return result
+
+
+def is_open(job):
+    return job["status"] in OPEN
+
+
+def default_jobs(jobs, statuses):
+    """Without a status filter, only the open jobs: applied, interview and rejected jobs have their own place."""
+    return jobs if statuses else [job for job in jobs if is_open(job)]
+
+
+def is_important(reply):
+    """Interviews, questions, and emails JobRadar is not sure about (the user has to decide)."""
+    return reply["kind"] in IMPORTANT or not reply["certain"]
+
+
+def split_replies(replies):
+    """(important, rejections, quiet): quiet = confirmations and other emails, shown only on request."""
+    important = [reply for reply in replies if is_important(reply)]
+    rejections = [reply for reply in replies if not is_important(reply) and reply["kind"] == "rejection"]
+    quiet = [reply for reply in replies if not is_important(reply) and reply["kind"] != "rejection"]
+    return important, rejections, quiet
+
+
+def waiting_important(replies):
+    """Important replies not marked as done yet. Confirmations never count."""
+    return [reply for reply in replies if is_important(reply) and not reply["seen"]]
+
+
+def confirmed_jobs(replies):
+    """Jobs whose application the company confirmed."""
+    return {reply["job_id"] for reply in replies if reply["kind"] == "confirmation"}
 
 
 def escape(text):

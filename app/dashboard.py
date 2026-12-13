@@ -15,14 +15,15 @@ import applications
 import apply_routes
 import database
 from app import add_job, apply_view, autopilot_view, draft_view, inbox_view, reminder_view
-from app.filters import PAY, PLACES, WORKING_TIMES, escape, filter_jobs, job_label, place, readable, sources
+from app.filters import (PAY, PLACES, WORKING_TIMES, confirmed_jobs, default_jobs, escape, filter_jobs, job_label,
+                         place, readable, sources)
 from collectors import jsearch
 from config import load_profile, load_watchlist
 from ranking.ranker import format_hours, rank_jobs
 
 PAGE_SIZE = 25
 ROUTE_COLORS = {apply_routes.EMAIL: "green", apply_routes.PORTAL: "orange"}  # all others are blue
-STATUS_LABELS = {"applied": "applied, waiting"}
+STATUS_LABELS = {"applied": "applied, waiting", "confirmed": "applied – confirmed"}
 STATUS_ICONS = {"new": "🆕", "interested": "👀", "applied": "📨", "interview": "💬", "rejected": "❌"}
 
 
@@ -111,11 +112,12 @@ def show_filters(jobs, hidden, drafts):
         "working_times": side.multiselect("Part-time / full-time", WORKING_TIMES, key="working_times"),
         "sources": side.multiselect("Source", sorted({s for job in jobs for s in sources(job)}), key="sources"),
     }
-    side.caption("An empty filter shows everything.")
-    return filter_jobs(jobs, min_stars, search, sports_only, new_only, **chosen)
+    side.caption("An empty filter shows everything. Without a status, only jobs you have not applied to.")
+    shown = default_jobs(jobs, chosen["statuses"])
+    return filter_jobs(shown, min_stars, search, sports_only, new_only, **chosen), len(jobs) - len(shown)
 
 
-def show_job(job, draft, log, limit):
+def show_job(job, draft, log, limit, confirmed=frozenset()):
     with st.container(border=True):
         left, right = st.columns([4, 1], vertical_alignment="top")
         badge = ("✨ NEW " if job["is_new"] else "") + ("⚽ " if job["sports"] else "")
@@ -132,8 +134,11 @@ def show_job(job, draft, log, limit):
         key = f"status_{job['id']}"
         if key not in st.session_state:
             st.session_state[key] = job["status"]
+        def status_label(status):
+            name = "confirmed" if status == "applied" and job["id"] in confirmed else status
+            return f"{STATUS_ICONS[status]} {STATUS_LABELS.get(name, name)}"
         right.selectbox("Status", database.STATUSES, key=key, on_change=save_status, args=(job["id"],),
-                        format_func=lambda status: f"{STATUS_ICONS[status]} {STATUS_LABELS.get(status, status)}",
+                        format_func=status_label,
                         label_visibility="collapsed")
         if job["url"].startswith(("https://", "http://")):
             right.link_button("Open job ↗", job["url"], width="stretch")
@@ -178,7 +183,8 @@ def main():
     apply_view.show_list(log)
     apply_view.show_gmail()
     autopilot_view.show(profile["drafts"]["max_per_run"])
-    inbox_view.show(inbox_view.load())
+    replies = inbox_view.load()
+    inbox_view.show(replies)
     reminder_view.show(profile["applications"]["follow_up_days"])
     if not jobs and not hidden:
         st.info("No jobs yet. Click the button above to collect some.")
@@ -189,17 +195,20 @@ def main():
     for column, status in zip(st.columns(len(database.STATUSES)), database.STATUSES):
         column.metric(f"{STATUS_ICONS[status]} {STATUS_LABELS.get(status, status)}", counts[status])
 
-    shown = show_filters(jobs, hidden, drafts)
+    shown, put_away = show_filters(jobs, hidden, drafts)
     with st.sidebar.expander("Career pages to check yourself"):
         for link in profile["watchlist"]["links"]:
             st.markdown(f"[{escape(link['name'])}]({link['url']})")
 
     st.subheader(f"{len(shown)} jobs")
+    if put_away:
+        st.caption(f"{put_away} jobs you applied to, were invited for or were rejected from are not in this list. "
+                   "Choose them under \"Status\" in the sidebar.")
     if not shown:
         st.info("No job matches these filters.")
     limit = st.session_state.setdefault("limit", PAGE_SIZE)
     for job in shown[:limit]:
-        show_job(job, drafts.get(job["id"]), log, profile["applications"]["daily_limit"])
+        show_job(job, drafts.get(job["id"]), log, profile["applications"]["daily_limit"], confirmed_jobs(replies))
     if len(shown) > limit and st.button(f"Show more ({len(shown) - limit} left)"):
         st.session_state["limit"] += PAGE_SIZE
         st.rerun()
